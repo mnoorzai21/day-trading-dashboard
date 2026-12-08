@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     schwab_app_key: SecretStr = SecretStr("")
     schwab_app_secret: SecretStr = SecretStr("")
     schwab_callback_url: str = "https://127.0.0.1:8182"
+    schwab_token_path: Path = Path("data/schwab_token.json")
+    schwab_login_warning_hours: float = Field(default=24, gt=0)
 
     # Alpaca paper trading
     alpaca_api_key: SecretStr = SecretStr("")
@@ -46,6 +48,12 @@ class Settings(BaseSettings):
     def database_file(self) -> Path:
         """Absolute path to the SQLite file. Relative paths resolve from the repo root."""
         path = self.database_path
+        return path if path.is_absolute() else ROOT_DIR / path
+
+    @property
+    def schwab_token_file(self) -> Path:
+        """Absolute path to the Schwab token file. Relative paths resolve from the repo root."""
+        path = self.schwab_token_path
         return path if path.is_absolute() else ROOT_DIR / path
 
 
