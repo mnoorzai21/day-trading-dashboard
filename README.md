@@ -1,5 +1,7 @@
 # Day Trading Dashboard
 
+[![CI](https://github.com/mnoorzai21/day-trading-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/mnoorzai21/day-trading-dashboard/actions/workflows/ci.yml)
+
 A private desktop dashboard for day trading: live market data, scanners, charts, Level 2, news and catalyst checks, risk-based orders, and a trade journal. Runs on Windows and macOS as an installable app, built entirely with free tools and data.
 
 > **Status:** early development (Phase 1 of 9). Personal, educational project. Not financial advice.
