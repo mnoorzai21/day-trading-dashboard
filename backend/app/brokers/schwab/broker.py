@@ -33,6 +33,7 @@ STREAM_FIELDS = [
     _Fields.BID_PRICE,
     _Fields.ASK_PRICE,
     _Fields.LAST_PRICE,
+    _Fields.CLOSE_PRICE,
     _Fields.TOTAL_VOLUME,
     _Fields.QUOTE_TIME_MILLIS,
     _Fields.TRADE_TIME_MILLIS,
@@ -66,6 +67,7 @@ def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
             bid=_decimal(data.get("bidPrice")),
             ask=_decimal(data.get("askPrice")),
             last=_decimal(data.get("lastPrice")),
+            previous_close=_decimal(data.get("closePrice")),
             volume=int(data.get("totalVolume") or 0),
             timestamp=_from_millis(quote_time) if quote_time else now,
         )
@@ -110,6 +112,7 @@ def merge_level_one(
         bid=_decimal(latest.get("BID_PRICE")),
         ask=_decimal(latest.get("ASK_PRICE")),
         last=_decimal(latest.get("LAST_PRICE")),
+        previous_close=_decimal(latest.get("CLOSE_PRICE")),
         volume=int(latest.get("TOTAL_VOLUME") or 0),
         timestamp=_from_millis(quote_time) if quote_time else now,
     )

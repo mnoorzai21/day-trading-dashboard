@@ -87,7 +87,9 @@ def test_merge_keeps_fields_missing_from_later_updates():
     merge_level_one(
         state,
         {"key": "AAPL", "BID_PRICE": 352.9,
-            "ASK_PRICE": 353.0, "QUOTE_TIME_MILLIS": TIME_MS},
+            "ASK_PRICE": 353.0,
+            "CLOSE_PRICE": 350.0,
+            "QUOTE_TIME_MILLIS": TIME_MS},
         NOW,
     )
     quote = merge_level_one(state, {"key": "AAPL", "LAST_PRICE": 352.95}, NOW)
@@ -95,6 +97,7 @@ def test_merge_keeps_fields_missing_from_later_updates():
     assert quote.ask == Decimal("353.0")
     assert quote.last == Decimal("352.95")
     assert quote.timestamp == NOW
+    assert quote.previous_close == Decimal("350.0")
 
 
 def test_merge_ignores_entries_without_symbol():

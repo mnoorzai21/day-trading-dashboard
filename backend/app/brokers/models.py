@@ -83,6 +83,7 @@ class Quote(BrokerModel):
     bid: Price | None = None
     ask: Price | None = None
     last: Price | None = None
+    previous_close: Price | None = None
     volume: int = Field(default=0, ge=0)
     timestamp: UtcDatetime
 
