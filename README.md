@@ -62,6 +62,21 @@ Settings are loaded from environment variables or a `.env` file in the repo root
 
 Time handling: timestamps are stored in UTC, market sessions use New York time, and the screen shows your local time.
 
+## Schwab login
+
+The app uses the [Schwab Trader API](https://developer.schwab.com) (Individual). Create an app there with the callback URL `https://127.0.0.1:8182`, then put its Client ID and Client Secret in `.env` as `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET`.
+
+```powershell
+cd backend
+python -m app.brokers.schwab.login           # log in once in the browser
+python -m app.brokers.schwab.login --status  # see when the next login is needed
+```
+
+- The access token (about 30 minutes) refreshes automatically.
+- The refresh token lasts about 7 days. After that, run the login command again.
+- The browser shows a certificate warning for `127.0.0.1:8182` during login. That's expected: it's your own computer receiving the login.
+- The token is saved in `data/` (ignored by Git) and never committed.
+
 ## Roadmap
 
 | Phase | Scope |
