@@ -70,6 +70,7 @@ The app uses the [Schwab Trader API](https://developer.schwab.com) (Individual).
 cd backend
 python -m app.brokers.schwab.login           # log in once in the browser
 python -m app.brokers.schwab.login --status  # see when the next login is needed
+python -m app.brokers.schwab.quote AAPL MSFT SPY   # print live quotes
 ```
 
 - The access token (about 30 minutes) refreshes automatically.
