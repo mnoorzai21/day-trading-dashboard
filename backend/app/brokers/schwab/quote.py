@@ -18,7 +18,10 @@ def _fmt(value: Decimal | None) -> str:
     return "-" if value is None else f"{value:.2f}"
 
 
-def _row(quote: Quote) -> str:
+HEADER = f"{'Symbol':<8}{'Bid':>10}{'Ask':>10}{'Last':>10}{'Spread':>9}{'Volume':>14}  Time"
+
+
+def format_quote_row(quote: Quote) -> str:
     time_local = quote.timestamp.astimezone()  # this computer's time zone
     return (
         f"{quote.symbol:<8}{_fmt(quote.bid):>10}{_fmt(quote.ask):>10}{_fmt(quote.last):>10}"
@@ -30,9 +33,9 @@ async def _run(symbols: list[str]) -> int:
     async with SchwabBroker() as broker:
         quotes = await broker.get_quotes(symbols)
 
-    print(f"{'Symbol':<8}{'Bid':>10}{'Ask':>10}{'Last':>10}{'Spread':>9}{'Volume':>14}  Time")
+    print(HEADER)
     for quote in quotes.values():
-        print(_row(quote))
+        print(format_quote_row(quote))
 
     missing = [s.upper() for s in symbols if s.upper() not in quotes]
     if missing:
