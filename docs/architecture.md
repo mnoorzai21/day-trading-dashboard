@@ -38,6 +38,7 @@ Implemented in `backend/app/market/`:
 - `sessions.py`: `current_session()`, `trade_date()`, and `trade_date_window()`, all computed in New York time with daylight saving handled by `zoneinfo`
 - `calendar.py`: market holidays for 2026–2027 (update yearly from the NYSE calendar). Early-close days are not yet modeled.
 - `metrics.py`: running metrics per symbol: % change, spread %, VWAP (regular session, from new volume on each quote), distance from VWAP, high/low of day, and pre-market high/low. Can be seeded from 1-minute bars when starting mid-day; resets each trading day.
+- `rvol.py`: time-of-day relative volume. Builds an average cumulative volume profile by minute for pre-market, regular, and after-hours sessions from ~10 days of 1-minute bars; RVol = today's session volume / normal volume by this minute. The overnight session is not profiled.
 
 ## Principles
 
