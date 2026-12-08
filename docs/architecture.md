@@ -33,6 +33,11 @@ Every broker implements one interface, so the rest of the app doesn't depend on 
 
 The trading day resets at 5:00 PM PT.
 
+Implemented in `backend/app/market/`:
+
+- `sessions.py`: `current_session()`, `trade_date()`, and `trade_date_window()`, all computed in New York time with daylight saving handled by `zoneinfo`
+- `calendar.py`: market holidays for 2026–2027 (update yearly from the NYSE calendar). Early-close days are not yet modeled.
+
 ## Principles
 
 - **Private by default:** live market data stays on this computer and is never redistributed.
