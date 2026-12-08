@@ -18,6 +18,7 @@ QUOTES_PAYLOAD = {
             "bidPrice": 352.53,
             "askPrice": 352.57,
             "lastPrice": 352.55,
+            "closePrice": 350.00,
             "totalVolume": 15451298,
             "quoteTime": QUOTE_TIME_MS,
         },
@@ -79,6 +80,7 @@ def test_parse_quotes_converts_prices_and_time():
     assert aapl.spread == Decimal("0.04")
     assert aapl.volume == 15451298
     assert aapl.timestamp == datetime(2026, 12, 8, 19, 26, 20, tzinfo=UTC)
+    assert aapl.previous_close == Decimal("350.0")
     assert "errors" not in quotes
 
 

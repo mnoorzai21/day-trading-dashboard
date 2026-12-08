@@ -37,6 +37,7 @@ Implemented in `backend/app/market/`:
 
 - `sessions.py`: `current_session()`, `trade_date()`, and `trade_date_window()`, all computed in New York time with daylight saving handled by `zoneinfo`
 - `calendar.py`: market holidays for 2026–2027 (update yearly from the NYSE calendar). Early-close days are not yet modeled.
+- `metrics.py`: running metrics per symbol: % change, spread %, VWAP (regular session, from new volume on each quote), distance from VWAP, high/low of day, and pre-market high/low. Can be seeded from 1-minute bars when starting mid-day; resets each trading day.
 
 ## Principles
 
