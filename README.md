@@ -46,6 +46,20 @@ pytest
 
 Copy `.env.example` to `.env` and fill in your own values. Never commit `.env`.
 
+## Configuration
+
+Settings are loaded from environment variables or a `.env` file in the repo root (see `.env.example`).
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `SCHWAB_APP_KEY`, `SCHWAB_APP_SECRET` | empty | Schwab Trader API credentials |
+| `DATABASE_PATH` | `data/dashboard.sqlite3` | Local SQLite file (relative to repo root) |
+| `DISPLAY_TIMEZONE` | empty | Empty = use this computer's local time zone |
+| `RISK_PER_TRADE_PCT` | `0.5` | Account % risked per trade (must be > 0 and ≤ 5) |
+| `MAX_DAILY_LOSS_R` | `3` | Daily loss limit in R before trading locks |
+
+Time handling: timestamps are stored in UTC, market sessions use New York time, and the screen shows your local time.
+
 ## Roadmap
 
 | Phase | Scope |

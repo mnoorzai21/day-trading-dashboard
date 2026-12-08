@@ -1,0 +1,55 @@
+"""Application settings loaded from environment variables and the .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/app/config.py -> repo root is two folders up
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """All app settings. Values come from environment variables or .env (repo root)."""
+
+    model_config = SettingsConfigDict(
+        env_file=ROOT_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Schwab Trader API
+    schwab_app_key: SecretStr = SecretStr("")
+    schwab_app_secret: SecretStr = SecretStr("")
+    schwab_callback_url: str = "https://127.0.0.1:8182"
+
+    # Alpaca paper trading
+    alpaca_api_key: SecretStr = SecretStr("")
+    alpaca_api_secret: SecretStr = SecretStr("")
+
+    # App
+    # Market sessions are always defined in New York time. Timestamps are stored in UTC.
+    market_timezone: str = "America/New_York"
+    # Empty = show times in this computer's local time zone (follows the device).
+    display_timezone: str = ""
+    database_path: Path = Path("data/dashboard.sqlite3")
+
+    # Risk defaults
+    risk_per_trade_pct: float = Field(default=0.5, gt=0, le=5)
+    max_daily_loss_r: float = Field(default=3, gt=0)
+
+    # SEC EDGAR
+    sec_user_agent: str = "Day Trading Dashboard contact@example.com"
+
+    @property
+    def database_file(self) -> Path:
+        """Absolute path to the SQLite file. Relative paths resolve from the repo root."""
+        path = self.database_path
+        return path if path.is_absolute() else ROOT_DIR / path
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return one shared Settings instance."""
+    return Settings()
