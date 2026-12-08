@@ -1,0 +1,35 @@
+# Secrets and tokens - never commit
+.env
+.env.*
+!.env.example
+*token*.json
+secrets/
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Node
+node_modules/
+*.log
+
+# Tauri / Rust
+target/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
