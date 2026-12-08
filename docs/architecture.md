@@ -1,0 +1,37 @@
+# Architecture
+
+## Data flow
+
+1. **Sources:** Schwab streamer (live quotes, Level 2, time & sales), Schwab REST (history, orders), SEC EDGAR (filings, shares outstanding), FINRA (short interest)
+2. **Backend (Python, FastAPI):** auth and token manager, stream engine, scanner, catalyst scoring, risk engine
+3. **Storage:** in-memory live state with pub/sub, SQLite for history and the journal
+4. **App:** React dashboard inside a Tauri desktop app for Windows and macOS
+
+## Broker adapter
+
+Every broker implements one interface, so the rest of the app doesn't depend on any single broker.
+
+| Adapter | Role |
+| --- | --- |
+| Schwab | Main broker: data and live orders |
+| Alpaca | Paper trading for order tests |
+| Interactive Brokers | Optional |
+| Webull | Optional |
+
+## Market sessions (23/5)
+
+| Session | Eastern | Pacific |
+| --- | --- | --- |
+| Overnight | 9:00 PM – 4:00 AM | 6:00 PM – 1:00 AM |
+| Pre-market | 4:00 – 9:30 AM | 1:00 – 6:30 AM |
+| Regular | 9:30 AM – 4:00 PM | 6:30 AM – 1:00 PM |
+| After-hours | 4:00 – 8:00 PM | 1:00 – 5:00 PM |
+| Daily pause | 8:00 – 9:00 PM | 5:00 – 6:00 PM |
+
+The trading day resets at 5:00 PM PT.
+
+## Principles
+
+- **Private by default:** live market data stays on this computer and is never redistributed.
+- **No secrets in Git:** `.env` during development, the OS keychain in the desktop app.
+- **Risk rules in code:** position sizing and the daily loss lock are enforced by the app.
