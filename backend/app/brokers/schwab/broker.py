@@ -115,6 +115,13 @@ def merge_level_one(
     )
 
 
+def _same_values(previous: Quote | None, current: Quote) -> bool:
+    """True if nothing we display (bid, ask, last, volume) changed."""
+    return previous is not None and (
+        (previous.bid, previous.ask, previous.last, previous.volume)
+        == (current.bid, current.ask, current.last, current.volume)
+    )
+
 class SchwabBroker(BrokerAdapter):
     """Market data from the Schwab Trader API. Orders and account data come in later PRs."""
 
@@ -177,7 +184,7 @@ class SchwabBroker(BrokerAdapter):
         def on_level_one(message: dict[str, Any]) -> None:
             for entry in message.get("content", []):
                 quote = merge_level_one(state, entry, datetime.now(UTC))
-                if quote is not None and quote != last_sent.get(quote.symbol):
+                if quote is not None and not _same_values(last_sent.get(quote.symbol), quote):
                     last_sent[quote.symbol] = quote
                     pending.append(quote)
 
