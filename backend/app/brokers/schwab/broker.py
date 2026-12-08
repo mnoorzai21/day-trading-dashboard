@@ -1,13 +1,22 @@
-"""Schwab implementation of the BrokerAdapter interface (market data for now)."""
+"""Schwab implementation of the BrokerAdapter interface: quotes, history, and streaming."""
 
-from collections.abc import AsyncIterator, Callable, Sequence
+import asyncio
+import logging
+from collections import deque
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from schwab.streaming import StreamClient
+from websockets.exceptions import ConnectionClosed
+
 from app.brokers.base import BrokerAdapter, BrokerError
 from app.brokers.models import Account, Bar, Order, OrderRequest, Position, Quote, Timeframe
 from app.brokers.schwab.auth import load_client
+
+logger = logging.getLogger(__name__)
 
 # schwab-py method for each timeframe we support
 _HISTORY_METHODS = {
@@ -16,6 +25,22 @@ _HISTORY_METHODS = {
     Timeframe.MINUTE_15: "get_price_history_every_fifteen_minutes",
     Timeframe.DAY_1: "get_price_history_every_day",
 }
+
+# Only the streaming fields we use (less data over the connection)
+_Fields = StreamClient.LevelOneEquityFields
+STREAM_FIELDS = [
+    _Fields.SYMBOL,
+    _Fields.BID_PRICE,
+    _Fields.ASK_PRICE,
+    _Fields.LAST_PRICE,
+    _Fields.TOTAL_VOLUME,
+    _Fields.QUOTE_TIME_MILLIS,
+    _Fields.TRADE_TIME_MILLIS,
+]
+
+# Seconds to wait between reconnect attempts; give up after the last one
+RECONNECT_DELAYS = (1, 2, 5, 10, 30)
+_CONNECTION_ERRORS = (OSError, ConnectionClosed)
 
 
 def _decimal(value: Any) -> Decimal | None:
@@ -65,13 +90,45 @@ def parse_candles(symbol: str, timeframe: Timeframe, payload: dict[str, Any]) ->
     ]
 
 
+def merge_level_one(
+    state: dict[str, dict[str, Any]], entry: dict[str, Any], now: datetime
+) -> Quote | None:
+    """Merge one streaming update into the latest known values and return the full quote.
+
+    Schwab only sends the fields that changed, so we remember the last value of each field.
+    """
+    symbol = entry.get("key") or entry.get("SYMBOL")
+    if not symbol:
+        return None
+    latest = state.setdefault(symbol, {})
+    latest.update(
+        {field: value for field, value in entry.items() if value is not None})
+    quote_time = latest.get(
+        "QUOTE_TIME_MILLIS") or latest.get("TRADE_TIME_MILLIS")
+    return Quote(
+        symbol=symbol,
+        bid=_decimal(latest.get("BID_PRICE")),
+        ask=_decimal(latest.get("ASK_PRICE")),
+        last=_decimal(latest.get("LAST_PRICE")),
+        volume=int(latest.get("TOTAL_VOLUME") or 0),
+        timestamp=_from_millis(quote_time) if quote_time else now,
+    )
+
+
 class SchwabBroker(BrokerAdapter):
-    """Market data from the Schwab Trader API. Streaming and orders come in later PRs."""
+    """Market data from the Schwab Trader API. Orders and account data come in later PRs."""
 
     name = "schwab"
 
-    def __init__(self, client_factory: Callable[[], Any] = load_client) -> None:
+    def __init__(
+        self,
+        client_factory: Callable[[], Any] = load_client,
+        stream_factory: Callable[[Any], Any] = StreamClient,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._client_factory = client_factory
+        self._stream_factory = stream_factory
+        self._sleep = sleep
         self._client: Any = None
 
     @property
@@ -109,6 +166,47 @@ class SchwabBroker(BrokerAdapter):
         payload = self._json(response, f"history for {key}")
         return parse_candles(key, timeframe, payload)
 
+    async def stream_quotes(self, symbols: Sequence[str]) -> AsyncIterator[Quote]:
+        """Yield live quotes as Schwab pushes them, reconnecting if the connection drops."""
+        keys = [symbol.strip().upper() for symbol in symbols]
+        client = self.client  # fails fast if not connected
+        state: dict[str, dict[str, Any]] = {}
+        pending: deque[Quote] = deque()
+        last_sent: dict[str, Quote] = {}
+
+        def on_level_one(message: dict[str, Any]) -> None:
+            for entry in message.get("content", []):
+                quote = merge_level_one(state, entry, datetime.now(UTC))
+                if quote is not None and quote != last_sent.get(quote.symbol):
+                    last_sent[quote.symbol] = quote
+                    pending.append(quote)
+
+        failures = 0
+        while True:
+            stream = self._stream_factory(client)
+            stream.add_level_one_equity_handler(
+                on_level_one)  # before subscribing
+            try:
+                await stream.login()
+                await stream.level_one_equity_subs(keys, fields=STREAM_FIELDS)
+                while True:
+                    await stream.handle_message()
+                    failures = 0  # data is flowing, so the connection is healthy
+                    while pending:
+                        yield pending.popleft()
+            except _CONNECTION_ERRORS as exc:
+                if failures >= len(RECONNECT_DELAYS):
+                    raise BrokerError(
+                        f"schwab: stream lost and reconnect failed ({exc})") from exc
+                delay = RECONNECT_DELAYS[failures]
+                failures += 1
+                logger.warning(
+                    "Schwab stream disconnected (%s); reconnecting in %ss", exc, delay)
+                await self._sleep(delay)
+            finally:
+                with suppress(*_CONNECTION_ERRORS):
+                    await stream.logout()
+
     @staticmethod
     def _json(response: Any, what: str) -> dict[str, Any]:
         if response.status_code != 200:
@@ -117,9 +215,6 @@ class SchwabBroker(BrokerAdapter):
         return response.json()
 
     # Coming in later PRs
-    def stream_quotes(self, symbols: Sequence[str]) -> AsyncIterator[Quote]:
-        raise NotImplementedError("Schwab streaming arrives in PR 9")
-
     async def place_order(self, request: OrderRequest) -> Order:
         raise NotImplementedError("Schwab orders arrive in Phase 6")
 
