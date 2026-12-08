@@ -78,6 +78,21 @@ python -m app.brokers.schwab.quote AAPL MSFT SPY   # print live quotes
 - The browser shows a certificate warning for `127.0.0.1:8182` during login. That's expected: it's your own computer receiving the login.
 - The token is saved in `data/` (ignored by Git) and never committed.
 
+## Run the API
+
+```powershell
+cd backend
+uvicorn app.main:app --reload
+```
+
+The API runs only on this computer, at `http://127.0.0.1:8000`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | App, database, and Schwab login status |
+| `GET /api/quotes?symbols=AAPL,MSFT` | Live quotes (up to 50 symbols; prices are exact decimal strings) |
+| `GET /docs` | Interactive API documentation |
+
 ## Roadmap
 
 | Phase | Scope |

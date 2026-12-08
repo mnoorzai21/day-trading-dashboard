@@ -1,0 +1,30 @@
+"""Shared FastAPI dependencies."""
+
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+
+from app.brokers.base import BrokerAdapter
+from app.brokers.schwab.auth import SchwabAuthError
+from app.brokers.schwab.broker import SchwabBroker
+from app.config import Settings, get_settings
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+async def get_broker() -> AsyncIterator[BrokerAdapter]:
+    """Provide a connected broker for one request, and always close it afterward."""
+    broker = SchwabBroker()
+    try:
+        await broker.connect()
+    except SchwabAuthError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    try:
+        yield broker
+    finally:
+        await broker.close()
+
+
+BrokerDep = Annotated[BrokerAdapter, Depends(get_broker)]
