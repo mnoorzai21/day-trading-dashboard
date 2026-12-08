@@ -71,7 +71,7 @@ cd backend
 python -m app.brokers.schwab.login           # log in once in the browser
 python -m app.brokers.schwab.login --status  # see when the next login is needed
 python -m app.brokers.schwab.quote AAPL MSFT SPY   # print live quotes
-python -m app.brokers.schwab.stream AAPL SPY       # live metrics: % change, VWAP, HOD/LOD (Ctrl+C to stop)
+python -m app.brokers.schwab.stream AAPL SPY       # live metrics: % change, VWAP, HOD/LOD, RVol (Ctrl+C to stop)
 ```
 
 - The access token (about 30 minutes) refreshes automatically.
