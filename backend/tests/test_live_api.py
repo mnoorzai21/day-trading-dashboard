@@ -145,3 +145,15 @@ async def test_stop_cancels_a_running_feed():
     await service.stop()
     assert service.status == "stopped"
     assert not service.running
+
+
+def test_config_endpoint_lists_watchlist_and_market_context():
+    from app.config import Settings, get_settings
+
+    app = create_app(live_service=idle_service())
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, watchlist="aapl, tsla", market_context="SPY,$VIX"
+    )
+    body = TestClient(app).get("/api/live/config").json()
+    assert body == {"watchlist": ["AAPL", "TSLA"],
+                    "market_context": ["SPY", "$VIX"]}

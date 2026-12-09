@@ -64,5 +64,6 @@ Implemented in `backend/app/market/`:
 - `hooks/useHealth.ts`: polls `/health` every 15 s
 - `hooks/useLiveMetrics.ts`: WebSocket to `/ws/live`; applies the snapshot and updates, reconnects with backoff (1, 2, 5, 10 s)
 - `live/rows.ts`: immutable row updates; tracks price direction and a tick counter that restarts the flash animation
-- `components/`: `StatusBar`, `Panel`, `Watchlist`
+- `components/`: `StatusBar`, `MarketBar` (SPY, QQQ, IWM, VIX; VIX colors inverted because rising VIX means fear), `Panel`, `Watchlist`
+- `hooks/useLiveConfig.ts`: loads `/api/live/config` once the live connection is open; the backend decides which symbols go where
 - In development, Vite proxies `/api`, `/health`, and `/ws` to the backend, so the browser talks to one origin.

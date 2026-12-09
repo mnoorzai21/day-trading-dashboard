@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     # Live feed and dashboard
     watchlist: str = "SPY,QQQ,AAPL,TSLA"
+    market_context: str = "SPY,QQQ,IWM,$VIX"
     live_feed_enabled: bool = True
     allowed_origins: str = (
         "http://localhost:5173,http://127.0.0.1:5173,tauri://localhost,http://tauri.localhost"
@@ -68,6 +69,16 @@ class Settings(BaseSettings):
     def watchlist_symbols(self) -> list[str]:
         """Watchlist as uppercase symbols, e.g. ["SPY", "QQQ"]."""
         return [s.strip().upper() for s in self.watchlist.split(",") if s.strip()]
+
+    @property
+    def market_context_symbols(self) -> list[str]:
+        """Index and ETF symbols for the market context bar."""
+        return [s.strip().upper() for s in self.market_context.split(",") if s.strip()]
+
+    @property
+    def live_symbols(self) -> list[str]:
+        """Everything the live feed streams: watchlist plus market context, without duplicates."""
+        return list(dict.fromkeys(self.watchlist_symbols + self.market_context_symbols))
 
     @property
     def allowed_origin_list(self) -> list[str]:

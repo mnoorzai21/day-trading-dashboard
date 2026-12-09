@@ -31,7 +31,7 @@ body {
 /* App frame */
 .app {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr;
   min-height: 100vh;
 }
 
@@ -208,4 +208,39 @@ body {
   .watchlist .flash-down {
     animation: none;
   }
+}
+
+/* Market context bar */
+.market-bar {
+  display: flex;
+  gap: 28px;
+  padding: 8px 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 0.85rem;
+}
+
+.market-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.market-symbol {
+  font-weight: 600;
+}
+
+.market-last,
+.market-change {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-change.up {
+  color: var(--up);
+}
+
+.market-change.down {
+  color: var(--down);
 }

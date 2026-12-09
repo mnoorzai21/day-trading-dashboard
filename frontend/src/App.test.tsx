@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { MockWebSocket } from './test/mockWebSocket'
+import { makeMetrics } from './test/factories'
 
 const healthy = {
   status: 'ok',
@@ -41,5 +42,37 @@ describe('App', () => {
     render(<App />)
 
     expect(await screen.findByText('API offline')).toBeInTheDocument()
+  })
+
+  it('shows the market bar and keeps the table to watchlist symbols', async () => {
+    const responses: Record<string, unknown> = {
+      '/health': healthy,
+      '/api/live/config': { watchlist: ['AAPL'], market_context: ['SPY', '$VIX'] },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => responses[url] })),
+    )
+
+    render(<App />)
+    const socket = MockWebSocket.instances[0]
+    act(() => {
+      socket.open()
+      socket.receive({
+        type: 'snapshot',
+        data: [
+          makeMetrics({ symbol: 'AAPL' }),
+          makeMetrics({ symbol: 'SPY' }),
+          makeMetrics({ symbol: '$VIX' }),
+        ],
+      })
+    })
+
+    const bar = await screen.findByRole('region', { name: 'Market context' })
+    expect(within(bar).getByText('VIX')).toBeInTheDocument()
+
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('AAPL')).toBeInTheDocument()
+    expect(within(table).queryByText('SPY')).not.toBeInTheDocument()
   })
 })
