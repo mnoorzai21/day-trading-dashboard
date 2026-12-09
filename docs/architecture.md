@@ -55,3 +55,14 @@ Implemented in `backend/app/market/`:
 - **Private by default:** live market data stays on this computer and is never redistributed.
 - **No secrets in Git:** `.env` during development, the OS keychain in the desktop app.
 - **Risk rules in code:** position sizing and the daily loss lock are enforced by the app.
+
+## Frontend
+
+`frontend/` (React + TypeScript + Vite):
+
+- `api/`: TypeScript types that mirror the backend models (decimals arrive as strings) and small fetch helpers
+- `hooks/useHealth.ts`: polls `/health` every 15 s
+- `hooks/useLiveMetrics.ts`: WebSocket to `/ws/live`; applies the snapshot and updates, reconnects with backoff (1, 2, 5, 10 s)
+- `live/rows.ts`: immutable row updates; tracks price direction and a tick counter that restarts the flash animation
+- `components/`: `StatusBar`, `Panel`, `Watchlist`
+- In development, Vite proxies `/api`, `/health`, and `/ws` to the backend, so the browser talks to one origin.

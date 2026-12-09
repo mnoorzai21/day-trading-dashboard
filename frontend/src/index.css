@@ -138,3 +138,74 @@ body {
       'news';
   }
 }
+
+/* Watchlist table */
+.watchlist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.watchlist th,
+.watchlist td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--panel-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.watchlist thead th {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.watchlist tbody th {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.watchlist .num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.watchlist .up {
+  color: var(--up);
+}
+
+.watchlist .down {
+  color: var(--down);
+}
+
+/* Last price flashes green or red when it changes */
+@keyframes flash-up {
+  from {
+    background-color: rgba(38, 194, 129, 0.35);
+  }
+}
+
+@keyframes flash-down {
+  from {
+    background-color: rgba(255, 92, 92, 0.35);
+  }
+}
+
+.watchlist .flash-up {
+  animation: flash-up 0.8s ease-out;
+}
+
+.watchlist .flash-down {
+  animation: flash-down 0.8s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watchlist .flash-up,
+  .watchlist .flash-down {
+    animation: none;
+  }
+}

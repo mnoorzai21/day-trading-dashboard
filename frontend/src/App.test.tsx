@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { MockWebSocket } from './test/mockWebSocket'
 
 const healthy = {
   status: 'ok',
@@ -8,6 +9,11 @@ const healthy = {
   database: 'ok',
   schwab: { logged_in: true, expires_at: '2026-12-15T19:01:59Z' },
 }
+
+beforeEach(() => {
+  MockWebSocket.instances = []
+  vi.stubGlobal('WebSocket', MockWebSocket)
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
