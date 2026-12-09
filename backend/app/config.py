@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     risk_per_trade_pct: float = Field(default=0.5, gt=0, le=5)
     max_daily_loss_r: float = Field(default=3, gt=0)
 
+    # Live feed and dashboard
+    watchlist: str = "SPY,QQQ,AAPL,TSLA"
+    live_feed_enabled: bool = True
+    allowed_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,tauri://localhost,http://tauri.localhost"
+    )
+
     # SEC EDGAR
     sec_user_agent: str = "Day Trading Dashboard contact@example.com"
 
@@ -55,6 +62,16 @@ class Settings(BaseSettings):
         """Absolute path to the Schwab token file. Relative paths resolve from the repo root."""
         path = self.schwab_token_path
         return path if path.is_absolute() else ROOT_DIR / path
+
+    @property
+    def watchlist_symbols(self) -> list[str]:
+        """Watchlist as uppercase symbols, e.g. ["SPY", "QQQ"]."""
+        return [s.strip().upper() for s in self.watchlist.split(",") if s.strip()]
+
+    @property
+    def allowed_origin_list(self) -> list[str]:
+        """Web origins allowed to connect to the live WebSocket."""
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
 
 
 @lru_cache
