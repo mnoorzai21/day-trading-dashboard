@@ -110,7 +110,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The header shows live API and Schwab login status.
+Open http://localhost:5173. The header shows live API, Schwab login, and live-data status, and the Watchlist updates in real time from `/ws/live` (prices flash green or red on each tick).
 
 ## Roadmap
 

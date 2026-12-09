@@ -1,19 +1,22 @@
 import { Panel } from './components/Panel'
 import { StatusBar } from './components/StatusBar'
+import { Watchlist } from './components/Watchlist'
 import { useHealth } from './hooks/useHealth'
+import { useLiveMetrics } from './hooks/useLiveMetrics'
 
 export default function App() {
   const health = useHealth()
+  const live = useLiveMetrics()
 
   return (
     <div className="app">
       <header className="app-header">
         <h1 className="app-title">Day Trading Dashboard</h1>
-        <StatusBar health={health} />
+        <StatusBar health={health} live={live.status} />
       </header>
       <main className="layout">
         <Panel title="Watchlist" area="watchlist">
-          Live watchlist arrives in PR 16.
+          <Watchlist rows={live.rows} status={live.status} />
         </Panel>
         <Panel title="Chart" area="chart">
           Charts arrive in Phase 3.
