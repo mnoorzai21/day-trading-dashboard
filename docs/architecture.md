@@ -13,6 +13,7 @@ Every broker implements one interface, so the rest of the app doesn't depend on 
 - **Interface:** `backend/app/brokers/base.py` (`BrokerAdapter`): `connect`, `close`, `get_quotes`, `get_quote`, `get_history`, `stream_quotes`, `place_order`, `cancel_order`, `get_positions`, `get_account`
 - **Shared models:** `backend/app/brokers/models.py`: `Quote`, `Bar`, `OrderRequest`, `Order`, `Position`, `Account`. Prices use `Decimal`, timestamps are UTC, and models are immutable.
 - **Trading rules enforced in the models:** limit and stop prices must match the order type, and extended-hours orders must be limit orders.
+- **Rate limiting:** all Schwab REST calls share one sliding-window `RateLimiter` (`backend/app/brokers/rate_limit.py`, default 110 per minute). When the window is full, calls wait for a free slot instead of failing. Streaming isn't rate limited.
 
 | Adapter | Role |
 | --- | --- |

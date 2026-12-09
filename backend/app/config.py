@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     schwab_callback_url: str = "https://127.0.0.1:8182"
     schwab_token_path: Path = Path("data/schwab_token.json")
     schwab_login_warning_hours: float = Field(default=24, gt=0)
+    schwab_requests_per_minute: int = Field(default=110, gt=0, le=120)
 
     # Alpaca paper trading
     alpaca_api_key: SecretStr = SecretStr("")
