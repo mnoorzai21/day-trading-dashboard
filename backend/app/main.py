@@ -15,15 +15,18 @@ from app.api.routes import router
 from app.brokers.schwab.broker import SchwabBroker
 from app.config import get_settings
 from app.live.service import LiveService
+from app.storage.migrate import migrate
 
 
-def create_app(live_service: LiveService | None = None) -> FastAPI:
+def create_app(live_service: LiveService | None = None, run_migrations: bool = True) -> FastAPI:
     """Build the FastAPI app. Tests pass their own LiveService with a stub broker."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = get_settings()
+        if run_migrations:
+            migrate()
         if settings.live_feed_enabled:
             service.start(settings.live_symbols)
         try:
