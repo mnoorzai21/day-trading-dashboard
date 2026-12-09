@@ -93,6 +93,11 @@ The API runs only on this computer, at `http://127.0.0.1:8000`.
 | `GET /health` | App, database, and Schwab login status |
 | `GET /api/quotes?symbols=AAPL,MSFT` | Live quotes (up to 50 symbols; prices are exact decimal strings) |
 | `GET /docs` | Interactive API documentation |
+| `GET /api/live/status` | Live feed status (`streaming`, `error`, ...), watchlist, and subscriber count |
+| `GET /api/live/snapshot` | Latest metrics for every watchlist symbol |
+| `WS /ws/live` | WebSocket: a snapshot, then every metrics update in real time |
+
+The live feed starts with the API for the symbols in `WATCHLIST` (set `LIVE_FEED_ENABLED=false` to run without Schwab). Only origins in `ALLOWED_ORIGINS` may open the WebSocket.
 
 ## Roadmap
 

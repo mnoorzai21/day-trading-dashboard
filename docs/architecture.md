@@ -27,6 +27,8 @@ Every broker implements one interface, so the rest of the app doesn't depend on 
 
 - `state.py`: `LiveState` keeps the latest metrics per symbol (`snapshot()` for new screens) and publishes every update to subscribers (in-memory pub/sub). Each subscriber has a bounded queue that drops the oldest updates if it falls behind, and `async with state.subscribe()` always unsubscribes on exit.
 - `feed.py`: `prepare_metrics()` loads ~14 days of 1-minute bars to build RVol profiles and seed today's metrics; `run_feed()` connects broker stream → metrics engine → live state.
+- `service.py`: `LiveService` runs the feed as a background task while the API runs (started and stopped by the FastAPI lifespan) and reports its status and last error.
+- `api/live.py`: `WS /ws/live` sends a snapshot, then every update; rejects unknown browser origins (cross-site WebSocket hijacking protection) with close code 1008.
 
 ## Market sessions (23/5)
 

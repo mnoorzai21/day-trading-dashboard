@@ -1,0 +1,75 @@
+"""Live data endpoints: WebSocket updates, snapshot, and feed status."""
+
+import asyncio
+from contextlib import suppress
+
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect, status
+from pydantic import BaseModel
+
+from app.api.deps import SettingsDep
+from app.live.service import LiveService
+from app.live.state import Subscription
+from app.market.metrics import SymbolMetrics
+
+router = APIRouter()
+
+
+class LiveStatus(BaseModel):
+    status: str
+    error: str | None
+    symbols: list[str]
+    subscribers: int
+
+
+def _service(app_owner: Request | WebSocket) -> LiveService:
+    return app_owner.app.state.live
+
+
+@router.get("/api/live/status", response_model=LiveStatus, tags=["live"])
+def live_status(request: Request) -> LiveStatus:
+    """Whether the live feed is streaming, and why not if it isn't."""
+    live = _service(request)
+    return LiveStatus(
+        status=live.status,
+        error=live.error,
+        symbols=live.symbols,
+        subscribers=live.state.subscriber_count,
+    )
+
+
+@router.get("/api/live/snapshot", response_model=list[SymbolMetrics], tags=["live"])
+def live_snapshot(request: Request) -> list[SymbolMetrics]:
+    """The latest metrics for every watchlist symbol."""
+    return _service(request).state.snapshot()
+
+
+async def _send_updates(websocket: WebSocket, updates: Subscription) -> None:
+    async for metrics in updates:
+        await websocket.send_json({"type": "update", "data": metrics.model_dump(mode="json")})
+
+
+@router.websocket("/ws/live")
+async def live_updates(websocket: WebSocket, settings: SettingsDep) -> None:
+    """Send a snapshot, then every metrics update, until the client disconnects."""
+    origin = websocket.headers.get("origin")
+    if origin is not None and origin not in settings.allowed_origin_list:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await websocket.accept()
+    live = _service(websocket)
+    async with live.state.subscribe() as updates:
+        snapshot = [m.model_dump(mode="json") for m in live.state.snapshot()]
+        await websocket.send_json({"type": "snapshot", "data": snapshot})
+
+        sender = asyncio.create_task(_send_updates(websocket, updates))
+        try:
+            while True:
+                # client messages are ignored; this detects disconnects
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            sender.cancel()
+            with suppress(asyncio.CancelledError):
+                await sender
