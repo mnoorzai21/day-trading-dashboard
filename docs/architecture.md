@@ -21,6 +21,13 @@ Every broker implements one interface, so the rest of the app doesn't depend on 
 | Interactive Brokers | Optional |
 | Webull | Optional |
 
+## Live state and feed
+
+`backend/app/live/`:
+
+- `state.py`: `LiveState` keeps the latest metrics per symbol (`snapshot()` for new screens) and publishes every update to subscribers (in-memory pub/sub). Each subscriber has a bounded queue that drops the oldest updates if it falls behind, and `async with state.subscribe()` always unsubscribes on exit.
+- `feed.py`: `prepare_metrics()` loads ~14 days of 1-minute bars to build RVol profiles and seed today's metrics; `run_feed()` connects broker stream → metrics engine → live state.
+
 ## Market sessions (23/5)
 
 | Session | Eastern | Pacific |
