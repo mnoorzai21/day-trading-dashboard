@@ -21,6 +21,11 @@ class LiveStatus(BaseModel):
     subscribers: int
 
 
+class LiveConfig(BaseModel):
+    watchlist: list[str]
+    market_context: list[str]
+
+
 def _service(app_owner: Request | WebSocket) -> LiveService:
     return app_owner.app.state.live
 
@@ -41,6 +46,15 @@ def live_status(request: Request) -> LiveStatus:
 def live_snapshot(request: Request) -> list[SymbolMetrics]:
     """The latest metrics for every watchlist symbol."""
     return _service(request).state.snapshot()
+
+
+@router.get("/api/live/config", response_model=LiveConfig, tags=["live"])
+def live_config(settings: SettingsDep) -> LiveConfig:
+    """Which symbols belong to the watchlist and which to the market context bar."""
+    return LiveConfig(
+        watchlist=settings.watchlist_symbols,
+        market_context=settings.market_context_symbols,
+    )
 
 
 async def _send_updates(websocket: WebSocket, updates: Subscription) -> None:

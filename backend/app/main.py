@@ -25,7 +25,7 @@ def create_app(live_service: LiveService | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = get_settings()
         if settings.live_feed_enabled:
-            service.start(settings.watchlist_symbols)
+            service.start(settings.live_symbols)
         try:
             yield
         finally:

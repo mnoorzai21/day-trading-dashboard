@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeMetrics } from '../test/factories'
-import { fromSnapshot, withUpdate } from './rows'
+import { fromSnapshot, pickRows, withUpdate } from './rows'
 
 describe('live rows', () => {
   it('builds rows from a snapshot with no flash', () => {
@@ -30,5 +30,14 @@ describe('live rows', () => {
     const after = withUpdate(before, makeMetrics({ last: '351.00' }))
     expect(after).not.toBe(before)
     expect(before.AAPL.metrics.last).toBe('350.00')
+  })
+
+  it('picks only the requested symbols, in order', () => {
+    const rows = fromSnapshot([
+      makeMetrics({ symbol: 'AAPL' }),
+      makeMetrics({ symbol: 'SPY' }),
+      makeMetrics({ symbol: 'TSLA' }),
+    ])
+    expect(Object.keys(pickRows(rows, ['TSLA', 'AAPL', 'MISSING']))).toEqual(['TSLA', 'AAPL'])
   })
 })

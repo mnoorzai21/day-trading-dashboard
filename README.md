@@ -60,6 +60,8 @@ Settings are loaded from environment variables or a `.env` file in the repo root
 | `RISK_PER_TRADE_PCT` | `0.5` | Account % risked per trade (must be > 0 and ≤ 5) |
 | `MAX_DAILY_LOSS_R` | `3` | Daily loss limit in R before trading locks |
 | `SCHWAB_REQUESTS_PER_MINUTE` | `110` | Max Schwab REST calls per minute (Schwab allows 120); extra calls wait their turn |
+| `WATCHLIST` | `SPY,QQQ,AAPL,TSLA` | Symbols in the live watchlist |
+| `MARKET_CONTEXT` | `SPY,QQQ,IWM,$VIX` | Symbols in the market context bar (`$` = index) |
 
 Time handling: timestamps are stored in UTC, market sessions use New York time, and the screen shows your local time.
 
@@ -97,6 +99,7 @@ The API runs only on this computer, at `http://127.0.0.1:8000`.
 | `GET /api/live/status` | Live feed status (`streaming`, `error`, ...), watchlist, and subscriber count |
 | `GET /api/live/snapshot` | Latest metrics for every watchlist symbol |
 | `WS /ws/live` | WebSocket: a snapshot, then every metrics update in real time |
+| `GET /api/live/config` | Which symbols are in the watchlist and in the market context bar |
 
 The live feed starts with the API for the symbols in `WATCHLIST` (set `LIVE_FEED_ENABLED=false` to run without Schwab). Only origins in `ALLOWED_ORIGINS` may open the WebSocket.
 

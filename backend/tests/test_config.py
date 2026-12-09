@@ -39,3 +39,9 @@ def test_invalid_risk_is_rejected(monkeypatch, bad_value):
     monkeypatch.setenv("RISK_PER_TRADE_PCT", bad_value)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_live_symbols_combine_lists_without_duplicates():
+    settings = Settings(_env_file=None, watchlist="SPY,AAPL",
+                        market_context="SPY,QQQ,$VIX")
+    assert settings.live_symbols == ["SPY", "AAPL", "QQQ", "$VIX"]

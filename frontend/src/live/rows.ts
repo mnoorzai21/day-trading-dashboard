@@ -35,3 +35,10 @@ export function withUpdate(rows: LiveRows, metrics: SymbolMetrics): LiveRows {
 
   return { ...rows, [metrics.symbol]: row }
 }
+
+/** Only the rows for these symbols, in the given order (missing symbols are skipped). */
+export function pickRows(rows: LiveRows, symbols: string[]): LiveRows {
+  return Object.fromEntries(
+    symbols.filter((symbol) => symbol in rows).map((symbol) => [symbol, rows[symbol]]),
+  )
+}
