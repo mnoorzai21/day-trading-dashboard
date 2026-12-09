@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import lru_cache
 from typing import Any
 
 from schwab.streaming import StreamClient
@@ -14,7 +15,9 @@ from websockets.exceptions import ConnectionClosed
 
 from app.brokers.base import BrokerAdapter, BrokerError
 from app.brokers.models import Account, Bar, Order, OrderRequest, Position, Quote, Timeframe
+from app.brokers.rate_limit import RateLimiter
 from app.brokers.schwab.auth import load_client
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +128,12 @@ def _same_values(previous: Quote | None, current: Quote) -> bool:
         == (current.bid, current.ask, current.last, current.volume)
     )
 
+
+@lru_cache
+def shared_rate_limiter() -> RateLimiter:
+    """One limiter for every Schwab REST call in this app (Schwab allows ~120 per minute)."""
+    return RateLimiter(get_settings().schwab_requests_per_minute, period=60)
+
 class SchwabBroker(BrokerAdapter):
     """Market data from the Schwab Trader API. Orders and account data come in later PRs."""
 
@@ -135,10 +144,12 @@ class SchwabBroker(BrokerAdapter):
         client_factory: Callable[[], Any] = load_client,
         stream_factory: Callable[[Any], Any] = StreamClient,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        rate_limiter: RateLimiter | None = None,
     ) -> None:
         self._client_factory = client_factory
         self._stream_factory = stream_factory
         self._sleep = sleep
+        self._limiter = rate_limiter or shared_rate_limiter()
         self._client: Any = None
 
     @property
@@ -158,18 +169,20 @@ class SchwabBroker(BrokerAdapter):
 
     async def get_quotes(self, symbols: Sequence[str]) -> dict[str, Quote]:
         keys = [symbol.strip().upper() for symbol in symbols]
+        await self._limiter.acquire()
         response = await self.client.get_quotes(keys)
         payload = self._json(response, "quotes")
         return parse_quotes(payload, now=datetime.now(UTC))
 
     async def get_history(
-        self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
-    ) -> list[Bar]:
+            self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
+        ) -> list[Bar]:
         method_name = _HISTORY_METHODS.get(timeframe)
         if method_name is None:
             raise BrokerError(f"schwab: {timeframe} history is not supported")
         key = symbol.strip().upper()
         fetch = getattr(self.client, method_name)
+        await self._limiter.acquire()
         response = await fetch(
             key, start_datetime=start, end_datetime=end, need_extended_hours_data=True
         )
