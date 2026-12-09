@@ -15,11 +15,11 @@ Open http://localhost:5173. In development, Vite forwards `/api`, `/health`, and
 
 ## Scripts
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev` | Dev server with hot reload |
-| `npm test` | Run tests once (Vitest + Testing Library) |
-| `npm run lint` | ESLint |
-| `npm run format` | Format with Prettier (`format:check` only reports) |
-| `npm run typecheck` | TypeScript check |
-| `npm run build` | Production build into `dist/` |
+| Script              | Purpose                                            |
+| ------------------- | -------------------------------------------------- |
+| `npm run dev`       | Dev server with hot reload                         |
+| `npm test`          | Run tests once (Vitest + Testing Library)          |
+| `npm run lint`      | ESLint                                             |
+| `npm run format`    | Format with Prettier (`format:check` only reports) |
+| `npm run typecheck` | TypeScript check                                   |
+| `npm run build`     | Production build into `dist/`                      |
