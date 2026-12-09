@@ -132,3 +132,17 @@ Open http://localhost:5173. The header shows live API, Schwab login, and live-da
 ## License
 
 [MIT](LICENSE)
+
+## Database
+
+The backend stores market data in a local SQLite file (`backend/data/dashboard.sqlite3`).
+It is created automatically and is never committed (`data/` is in `.gitignore`).
+
+Schema changes are versioned SQL files in `backend/app/storage/migrations/`
+(`0001_create_bars.sql`, `0002_...`). They run automatically when the API starts.
+To run them by hand:
+
+```powershell
+cd backend
+python -m app.storage.migrate
+```

@@ -78,7 +78,7 @@ def test_websocket_streams_live_updates_from_the_feed():
     broker = StubBroker(service.state, quotes)
 
     with (
-        TestClient(create_app(live_service=service)) as client,
+        TestClient(create_app(live_service=service, run_migrations=False)) as client,
         client.websocket_connect("/ws/live") as ws,
     ):
         assert ws.receive_json()["type"] == "snapshot"

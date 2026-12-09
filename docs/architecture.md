@@ -67,3 +67,15 @@ Implemented in `backend/app/market/`:
 - `components/`: `StatusBar`, `MarketBar` (SPY, QQQ, IWM, VIX; VIX colors inverted because rising VIX means fear), `Panel`, `Watchlist`
 - `hooks/useLiveConfig.ts`: loads `/api/live/config` once the live connection is open; the backend decides which symbols go where
 - In development, Vite proxies `/api`, `/health`, and `/ws` to the backend, so the browser talks to one origin.
+
+## Storage
+
+- **SQLite** in WAL mode, one local file, zero setup.
+- **Migrations:** numbered SQL files (`NNNN_name.sql`), each applied once inside its own
+  transaction and recorded in `schema_migrations`. A failed migration rolls back completely.
+  They run on API startup, and running them again is a no-op.
+- **Bars table:** primary key `(symbol, timeframe, start)`, `WITHOUT ROWID`.
+  Prices are stored as TEXT so `Decimal` values round-trip exactly (no float rounding).
+  Times are stored as UTC ISO strings, so they sort correctly as text.
+- **BarStore:** `save()` upserts (a re-fetched bar replaces the old one), `load()` uses a
+  half-open range `[start, end)`, and `latest_start()` tells the backfill job where to resume.
