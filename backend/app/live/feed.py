@@ -1,0 +1,55 @@
+"""Connects a broker's live stream to the metrics engine and the live state."""
+
+import logging
+from collections.abc import Sequence
+from contextlib import aclosing
+from datetime import UTC, datetime, timedelta
+
+from app.brokers.base import BrokerAdapter, BrokerError
+from app.brokers.models import Timeframe
+from app.live.state import LiveState
+from app.market.metrics import MetricsEngine
+from app.market.rvol import VolumeProfile
+from app.market.sessions import trade_date
+
+logger = logging.getLogger(__name__)
+
+LOOKBACK_DAYS = 14  # calendar days of 1-minute bars (about 10 trading days)
+
+
+async def prepare_metrics(
+    broker: BrokerAdapter,
+    engine: MetricsEngine,
+    symbols: Sequence[str],
+    now: datetime | None = None,
+) -> None:
+    """Build each symbol's volume profile from past days and seed today's metrics."""
+    now = now or datetime.now(UTC)
+    today = trade_date(now)
+    for symbol in symbols:
+        try:
+            bars = await broker.get_history(
+                symbol, Timeframe.MINUTE_1, now -
+                timedelta(days=LOOKBACK_DAYS), now
+            )
+        except BrokerError as exc:
+            logger.warning("Could not load history for %s: %s", symbol, exc)
+            continue
+        tracker = engine.tracker(symbol)
+        tracker.volume_profile = VolumeProfile.from_bars(
+            bar for bar in bars if trade_date(bar.start) < today
+        )
+        tracker.seed_from_bars(
+            bar for bar in bars if trade_date(bar.start) == today)
+
+
+async def run_feed(
+    broker: BrokerAdapter,
+    engine: MetricsEngine,
+    state: LiveState,
+    symbols: Sequence[str],
+) -> None:
+    """Stream live quotes, turn each into metrics, and publish them until cancelled."""
+    async with aclosing(broker.stream_quotes(symbols)) as quotes:
+        async for quote in quotes:
+            state.publish(engine.update(quote))
