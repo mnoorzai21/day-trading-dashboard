@@ -100,6 +100,18 @@ The API runs only on this computer, at `http://127.0.0.1:8000`.
 
 The live feed starts with the API for the symbols in `WATCHLIST` (set `LIVE_FEED_ENABLED=false` to run without Schwab). Only origins in `ALLOWED_ORIGINS` may open the WebSocket.
 
+## Run the dashboard
+
+With the API running, in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The header shows live API and Schwab login status.
+
 ## Roadmap
 
 | Phase | Scope |
