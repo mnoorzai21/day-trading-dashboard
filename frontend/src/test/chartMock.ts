@@ -7,6 +7,8 @@ export function fakeSeries() {
   return {
     setData: vi.fn(),
     priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
+    createPriceLine: vi.fn((options: { title?: string; price: number }) => options),
+    removePriceLine: vi.fn(),
   }
 }
 
