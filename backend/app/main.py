@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import __version__
+from app.api.bars import router as bars_router
 from app.api.live import router as live_router
 from app.api.routes import router
 from app.brokers.schwab.broker import SchwabBroker
@@ -43,6 +44,7 @@ def create_app(live_service: LiveService | None = None, run_migrations: bool = T
     app.state.live = service
     app.include_router(router)
     app.include_router(live_router)
+    app.include_router(bars_router)
     return app
 
 

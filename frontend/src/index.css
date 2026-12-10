@@ -244,3 +244,52 @@ body {
 .market-change.down {
   color: var(--down);
 }
+
+/* Chart panel */
+.chart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  position: relative;
+}
+
+.chart-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-toolbar select,
+.chart-timeframes button {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chart-timeframes {
+  display: flex;
+  gap: 4px;
+}
+
+.chart-timeframes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.price-chart {
+  flex: 1;
+  min-height: 320px;
+}
+
+.chart-message {
+  position: absolute;
+  inset: 50% 0 auto;
+  margin: 0;
+  text-align: center;
+  color: var(--text-muted);
+}

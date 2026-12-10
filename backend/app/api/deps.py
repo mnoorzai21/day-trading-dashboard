@@ -9,6 +9,7 @@ from app.brokers.base import BrokerAdapter
 from app.brokers.schwab.auth import SchwabAuthError
 from app.brokers.schwab.broker import SchwabBroker
 from app.config import Settings, get_settings
+from app.storage.bars import BarStore
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -28,3 +29,11 @@ async def get_broker() -> AsyncIterator[BrokerAdapter]:
 
 
 BrokerDep = Annotated[BrokerAdapter, Depends(get_broker)]
+
+
+def get_bar_store() -> BarStore:
+    """The bar store for the configured database. Tests override this with a temp database."""
+    return BarStore()
+
+
+BarStoreDep = Annotated[BarStore, Depends(get_bar_store)]

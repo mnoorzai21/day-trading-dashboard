@@ -90,3 +90,15 @@ Implemented in `backend/app/market/`:
   so only bars in `[start, now)` are kept.
 - **Failure isolation:** one failing symbol is logged and reported, and the rest continue.
   The command exits with code 1 if anything failed.
+
+## Chart panel
+
+- **Backend:** `GET /api/bars?symbol=&timeframe=&start=&end=` reads `BarStore`. It is a plain
+  `def` endpoint, so blocking SQLite runs in FastAPI's thread pool, not on the event loop that
+  streams live quotes. Missing `start` defaults to a recent window per timeframe; times without a
+  timezone are rejected.
+- **Frontend:** `useBars` fetches with an `AbortController`, so switching symbols quickly can't
+  draw stale data. `PriceChart` creates the lightweight-charts canvas once and only calls
+  `setData` afterward. Prices stay exact strings in the API and become numbers only for drawing.
+- **Tests:** jsdom has no canvas, so `createChart` is replaced by a fake that records calls;
+  the rest of the library stays real.
