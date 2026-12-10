@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Bar, Timeframe } from '../api/bars'
 import { useBars } from '../hooks/useBars'
+import { NO_LEVELS, computeLevels } from '../lib/levels'
 import { PriceChart } from './PriceChart'
 
 // Only the timeframes the backfill stores today.
@@ -17,6 +18,13 @@ export function ChartPanel({ symbols }: ChartPanelProps) {
   const symbol = picked ?? symbols[0] ?? 'SPY'
   const options = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
   const state = useBars(symbol, timeframe)
+  const bars = state.status === 'ready' ? state.bars : NO_BARS
+
+  // Intraday levels only make sense on intraday bars.
+  const levels = useMemo(
+    () => (timeframe === '1m' ? computeLevels(bars) : NO_LEVELS),
+    [bars, timeframe],
+  )
 
   return (
     <div className="chart-panel">
@@ -43,7 +51,7 @@ export function ChartPanel({ symbols }: ChartPanelProps) {
           ))}
         </div>
       </div>
-      <PriceChart bars={state.status === 'ready' ? state.bars : NO_BARS} />
+      <PriceChart bars={bars} levels={levels} />
       {state.status === 'loading' && <p className="chart-message">Loading…</p>}
       {state.status === 'error' && (
         <p className="chart-message" role="alert">

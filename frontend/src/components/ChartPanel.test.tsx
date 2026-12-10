@@ -73,4 +73,22 @@ describe('ChartPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500')
   })
+
+  it('draws VWAP and the pre-market lines on 1m', async () => {
+    const bars: Bar[] = [
+      { ...BAR, start: '2026-12-09T10:00:00Z', high: '721.00', low: '719.00', close: '720.00' },
+      { ...BAR, start: '2026-12-09T14:30:00Z', high: '722.00', low: '720.00', close: '721.00' },
+    ]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(bars)))
+
+    render(<ChartPanel symbols={['SPY']} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+
+    const [candles, , vwap] = latestChart().series
+    const titles = candles.createPriceLine.mock.calls.map(([options]) => options.title)
+    expect(titles).toEqual(['PM High', 'PM Low'])
+    expect(vwap.setData).toHaveBeenLastCalledWith([
+      { time: expect.any(Number), value: 721 }, // (722 + 720 + 721) / 3
+    ])
+  })
 })

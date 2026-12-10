@@ -102,3 +102,7 @@ Implemented in `backend/app/market/`:
   `setData` afterward. Prices stay exact strings in the API and become numbers only for drawing.
 - **Tests:** jsdom has no canvas, so `createChart` is replaced by a fake that records calls;
   the rest of the library stays real.
+  - **Levels** (`lib/levels.ts`): pre-market high/low (4:00–9:30 ET) and a cumulative VWAP over the
+  regular session (9:30–16:00 ET), computed from 1m bars in New York time with
+  `Intl.DateTimeFormat`, so they appear any time of day and handle daylight saving time.
+  VWAP is a line series; pre-market levels are dashed price lines, removed and redrawn on change.
