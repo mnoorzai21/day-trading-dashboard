@@ -24,6 +24,10 @@ jobs:
       matrix:
         os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         python-version: ["3.11", "3.12"]
+        # macOS runners are scarce, so macOS tests one Python version (Linux and Windows test both).
+        exclude:
+          - os: macos-latest
+            python-version: "3.11"
     defaults:
       run:
         working-directory: backend
