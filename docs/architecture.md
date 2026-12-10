@@ -79,3 +79,14 @@ Implemented in `backend/app/market/`:
   Times are stored as UTC ISO strings, so they sort correctly as text.
 - **BarStore:** `save()` upserts (a re-fetched bar replaces the old one), `load()` uses a
   half-open range `[start, end)`, and `latest_start()` tells the backfill job where to resume.
+
+## History backfill
+
+- `app/history/backfill.py` fetches bars through the `BrokerAdapter` interface, so it works
+  with any broker and is tested with a fake one.
+- **Resumable:** starts from `BarStore.latest_start()` and fetches that bar again, because it
+  may have been saved before the minute closed. The upsert replaces it.
+- **Range filter:** Schwab returns at least a full day of minute bars even for short requests,
+  so only bars in `[start, now)` are kept.
+- **Failure isolation:** one failing symbol is logged and reported, and the rest continue.
+  The command exits with code 1 if anything failed.
