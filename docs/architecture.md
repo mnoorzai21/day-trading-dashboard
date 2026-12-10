@@ -106,3 +106,7 @@ Implemented in `backend/app/market/`:
   regular session (9:30–16:00 ET), computed from 1m bars in New York time with
   `Intl.DateTimeFormat`, so they appear any time of day and handle daylight saving time.
   VWAP is a line series; pre-market levels are dashed price lines, removed and redrawn on change.
+- **Indicators** (`lib/indicators.ts`): SMA (running sum, O(1) per bar), EMA seeded with the SMA
+  of its first N values, and MACD (12, 26, 9). Results line up with the bars, with `null` during
+  the warm-up so no line starts at a fake value. EMA 9/20 and SMA 200 overlay the price pane;
+  MACD draws in a second pane of the same chart, so zoom and crosshair stay in sync.

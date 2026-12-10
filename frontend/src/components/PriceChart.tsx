@@ -1,5 +1,6 @@
-// Candlestick chart with volume, VWAP and pre-market levels, drawn by lightweight-charts.
-// The chart is created once; new bars or levels only replace the data.
+// Candlestick chart drawn by lightweight-charts: volume, VWAP, pre-market levels and moving
+// averages on the price pane, MACD in its own pane below. The chart is created once;
+// new data only replaces what each series shows.
 
 import { useEffect, useRef } from 'react'
 import {
@@ -12,31 +13,65 @@ import {
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
+  type LineSeriesPartialOptions,
 } from 'lightweight-charts'
 import type { Bar } from '../api/bars'
 import { DOWN_COLOR, UP_COLOR, toCandles, toTime, toVolume } from '../lib/candles'
+import {
+  BORDER,
+  EMA20_COLOR,
+  EMA9_COLOR,
+  MACD_COLOR,
+  MACD_DOWN,
+  MACD_UP,
+  MUTED,
+  PANEL,
+  SIGNAL_COLOR,
+  SMA200_COLOR,
+  VWAP_COLOR,
+} from '../lib/chartTheme'
 import { formatCrosshair, formatTick } from '../lib/chartTime'
+import type { ChartIndicators, LinePoint } from '../lib/indicators'
 import type { Levels } from '../lib/levels'
 
-// Same values as index.css (--panel, --panel-border, --text-muted, --warn).
-const PANEL = '#121722'
-const BORDER = '#1f2633'
-const MUTED = '#8a93a6'
-const VWAP_COLOR = '#f5a524'
+const MACD_PANE = 1
+const MACD_PANE_HEIGHT = 120
 
 interface ChartHandles {
   chart: IChartApi
   candles: ISeriesApi<'Candlestick'>
   volume: ISeriesApi<'Histogram'>
   vwap: ISeriesApi<'Line'>
+  ema9: ISeriesApi<'Line'>
+  ema20: ISeriesApi<'Line'>
+  sma200: ISeriesApi<'Line'>
+  histogram: ISeriesApi<'Histogram'>
+  macd: ISeriesApi<'Line'>
+  signal: ISeriesApi<'Line'>
 }
 
 interface PriceChartProps {
   bars: Bar[]
   levels: Levels
+  indicators: ChartIndicators
 }
 
-export function PriceChart({ bars, levels }: PriceChartProps) {
+/** A thin line with no price label, so the overlays don't crowd the price axis. */
+function quietLine(color: string): LineSeriesPartialOptions {
+  return {
+    color,
+    lineWidth: 1,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false,
+  }
+}
+
+function toLine(points: LinePoint[]) {
+  return points.map((p) => ({ time: toTime(p.start), value: p.value }))
+}
+
+export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const handlesRef = useRef<ChartHandles | null>(null)
   const priceLinesRef = useRef<IPriceLine[]>([])
@@ -54,6 +89,8 @@ export function PriceChart({ bars, levels }: PriceChartProps) {
       timeScale: { borderColor: BORDER, timeVisible: true, tickMarkFormatter: formatTick },
       localization: { timeFormatter: formatCrosshair },
     })
+
+    // Price pane
     const candles = chart.addSeries(CandlestickSeries, {
       upColor: UP_COLOR,
       downColor: DOWN_COLOR,
@@ -61,7 +98,7 @@ export function PriceChart({ bars, levels }: PriceChartProps) {
       wickDownColor: DOWN_COLOR,
       borderVisible: false,
     })
-    // Volume shares the chart but has its own scale, squeezed into the bottom 20%.
+    // Volume shares the price pane but has its own scale, squeezed into the bottom 20%.
     const volume = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
       priceScaleId: '',
@@ -73,8 +110,32 @@ export function PriceChart({ bars, levels }: PriceChartProps) {
       priceLineVisible: false,
       title: 'VWAP',
     })
+    const ema9 = chart.addSeries(LineSeries, quietLine(EMA9_COLOR))
+    const ema20 = chart.addSeries(LineSeries, quietLine(EMA20_COLOR))
+    const sma200 = chart.addSeries(LineSeries, quietLine(SMA200_COLOR))
 
-    handlesRef.current = { chart, candles, volume, vwap }
+    // MACD pane: histogram first, so the two lines draw on top of it.
+    const histogram = chart.addSeries(
+      HistogramSeries,
+      { priceLineVisible: false, lastValueVisible: false },
+      MACD_PANE,
+    )
+    const macd = chart.addSeries(LineSeries, quietLine(MACD_COLOR), MACD_PANE)
+    const signal = chart.addSeries(LineSeries, quietLine(SIGNAL_COLOR), MACD_PANE)
+    chart.panes()[MACD_PANE]?.setHeight(MACD_PANE_HEIGHT)
+
+    handlesRef.current = {
+      chart,
+      candles,
+      volume,
+      vwap,
+      ema9,
+      ema20,
+      sma200,
+      histogram,
+      macd,
+      signal,
+    }
     return () => {
       handlesRef.current = null
       priceLinesRef.current = []
@@ -91,11 +152,29 @@ export function PriceChart({ bars, levels }: PriceChartProps) {
     handles.chart.timeScale().fitContent()
   }, [bars])
 
+  // Moving averages and MACD.
+  useEffect(() => {
+    const handles = handlesRef.current
+    if (!handles) return
+    handles.ema9.setData(toLine(indicators.ema9))
+    handles.ema20.setData(toLine(indicators.ema20))
+    handles.sma200.setData(toLine(indicators.sma200))
+    handles.macd.setData(toLine(indicators.macd))
+    handles.signal.setData(toLine(indicators.signal))
+    handles.histogram.setData(
+      indicators.histogram.map((p) => ({
+        time: toTime(p.start),
+        value: p.value,
+        color: p.value >= 0 ? MACD_UP : MACD_DOWN,
+      })),
+    )
+  }, [indicators])
+
   // Redraw VWAP and the pre-market lines whenever the levels change.
   useEffect(() => {
     const handles = handlesRef.current
     if (!handles) return
-    handles.vwap.setData(levels.vwap.map((p) => ({ time: toTime(p.start), value: p.value })))
+    handles.vwap.setData(toLine(levels.vwap))
 
     for (const line of priceLinesRef.current) handles.candles.removePriceLine(line)
     const lines: IPriceLine[] = []

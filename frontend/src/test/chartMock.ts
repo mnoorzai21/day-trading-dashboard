@@ -5,7 +5,7 @@ import { vi } from 'vitest'
 
 export function fakeSeries() {
   return {
-    setData: vi.fn(),
+    setData: vi.fn((data: unknown[]) => data),
     priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
     createPriceLine: vi.fn((options: { title?: string; price: number }) => options),
     removePriceLine: vi.fn(),
@@ -14,6 +14,7 @@ export function fakeSeries() {
 
 export function fakeChart() {
   const series: ReturnType<typeof fakeSeries>[] = []
+  const panes = [{ setHeight: vi.fn() }, { setHeight: vi.fn() }]
   return {
     series,
     addSeries: vi.fn(() => {
@@ -21,6 +22,7 @@ export function fakeChart() {
       series.push(created)
       return created
     }),
+    panes: vi.fn(() => panes),
     timeScale: vi.fn(() => ({ fitContent: vi.fn() })),
     remove: vi.fn(),
   }

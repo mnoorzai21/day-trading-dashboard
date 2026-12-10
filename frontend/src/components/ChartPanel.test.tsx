@@ -91,4 +91,26 @@ describe('ChartPanel', () => {
       { time: expect.any(Number), value: 721 }, // (722 + 720 + 721) / 3
     ])
   })
+
+  it('draws moving averages and MACD in its own pane', async () => {
+    const bars: Bar[] = Array.from({ length: 40 }, (_, i) => ({
+      ...BAR,
+      start: new Date(Date.UTC(2026, 11, 10, 15, i)).toISOString(),
+      close: String(720 + i * 0.1),
+      high: '730.00',
+      low: '710.00',
+    }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(bars)))
+
+    render(<ChartPanel symbols={['SPY']} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+
+    const chart = latestChart()
+    const [, , , ema9, , sma200, histogram] = chart.series
+    expect(ema9.setData.mock.lastCall?.[0]).toHaveLength(32)
+    expect(sma200.setData.mock.lastCall?.[0]).toHaveLength(0)
+    expect(histogram.setData.mock.lastCall?.[0]).toHaveLength(7)
+    expect(chart.addSeries).toHaveBeenCalledWith(expect.anything(), expect.anything(), 1)
+    expect(screen.getByRole('list', { name: 'Indicators' })).toHaveTextContent('EMA 9')
+  })
 })

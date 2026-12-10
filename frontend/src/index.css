@@ -283,7 +283,7 @@ body {
 
 .price-chart {
   flex: 1;
-  min-height: 320px;
+  min-height: 440px;
 }
 
 .chart-message {
@@ -292,4 +292,27 @@ body {
   margin: 0;
   text-align: center;
   color: var(--text-muted);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
 }
