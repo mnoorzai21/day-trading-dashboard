@@ -115,3 +115,20 @@ Implemented in `backend/app/market/`:
   high/low (20:00 ET the evening before → 4:00 ET), pre-market high/low and a 5-minute opening
   range. The 1m window is 5 days so the previous trading day is always complete; the chart opens
   zoomed to the last ~600 bars.
+
+## Level 2 (order book)
+
+Findings from live tests (Dec 10, 2026):
+
+- Schwab streams **whole** book snapshots (`NASDAQ_BOOK`, `NYSE_BOOK`) about once per second, with
+  ~10–15 price levels per side, each with total size (shares) and the venues quoting there.
+- **Which book:** a symbol's real montage comes from its listing exchange. `NYSE_BOOK` sends nothing
+  for Nasdaq-listed symbols (AAPL, TSLA); for NYSE Arca-listed SPY, `NASDAQ_BOOK` shows only Nasdaq
+  plus far-away market makers. Rule: use `NYSE_BOOK` when it sends data for a symbol, else
+  `NASDAQ_BOOK`.
+- **One streaming connection per account:** a second login closes the first (`1000 (OK)`). Level 1
+  and Level 2 must share the live service's single connection, and subscription changes are applied
+  inside its read loop. Running `python -m app.brokers.schwab.stream` while the API server runs will
+  disconnect the server's feed.
+- `parse_book()` (`app/brokers/schwab/book.py`) turns one book entry into an `OrderBook`: exact
+  `Decimal` prices via `str()`, uppercase venues, best prices first on both sides.

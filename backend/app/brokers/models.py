@@ -169,3 +169,30 @@ class Account(BrokerModel):
     cash: Decimal
     buying_power: Decimal = Field(ge=0)
     equity: Decimal
+
+
+class BookLevel(BrokerModel):
+    """One price level of the order book: total size and who is quoting there."""
+
+    price: Decimal
+    size: int = Field(ge=0)  # shares
+    # exchange or market-maker codes, e.g. ("NSDQ", "ARCX")
+    venues: tuple[str, ...] = ()
+
+
+class OrderBook(BrokerModel):
+    """Level 2 snapshot for one symbol. Bids are best (highest) first, asks best (lowest) first."""
+
+    symbol: str
+    book: str  # which feed it came from: "NASDAQ" or "NYSE"
+    time: datetime
+    bids: tuple[BookLevel, ...] = ()
+    asks: tuple[BookLevel, ...] = ()
+
+    @property
+    def best_bid(self) -> Decimal | None:
+        return self.bids[0].price if self.bids else None
+
+    @property
+    def best_ask(self) -> Decimal | None:
+        return self.asks[0].price if self.asks else None
