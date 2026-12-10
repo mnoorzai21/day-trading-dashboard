@@ -146,3 +146,14 @@ To run them by hand:
 cd backend
 python -m app.storage.migrate
 ```
+### Backfilling price history
+
+Downloads 1-minute bars (last 10 days, including extended hours) and daily bars (last year)
+for the watchlist and market context symbols:
+
+```powershell
+cd backend
+python -m app.history.backfill
+```
+
+It is resumable: later runs only fetch bars newer than the last one stored.
