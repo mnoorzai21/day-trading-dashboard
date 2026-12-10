@@ -12,7 +12,8 @@ router = APIRouter()
 
 # How much history to return when the request gives no start time.
 DEFAULT_WINDOW: dict[Timeframe, timedelta] = {
-    Timeframe.MINUTE_1: timedelta(days=1),
+    # 5 days, so the previous trading day is complete even after a weekend plus a holiday.
+    Timeframe.MINUTE_1: timedelta(days=5),
     Timeframe.MINUTE_5: timedelta(days=5),
     Timeframe.MINUTE_15: timedelta(days=10),
     Timeframe.HOUR_1: timedelta(days=30),

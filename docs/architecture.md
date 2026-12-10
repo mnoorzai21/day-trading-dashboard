@@ -110,3 +110,8 @@ Implemented in `backend/app/market/`:
   of its first N values, and MACD (12, 26, 9). Results line up with the bars, with `null` during
   the warm-up so no line starts at a fake value. EMA 9/20 and SMA 200 overlay the price pane;
   MACD draws in a second pane of the same chart, so zoom and crosshair stay in sync.
+  - **Key levels** (`lib/levels.ts`): previous day high/low/close (regular session of the latest
+  earlier date with regular-session bars, so weekends and holidays need no calendar), overnight
+  high/low (20:00 ET the evening before → 4:00 ET), pre-market high/low and a 5-minute opening
+  range. The 1m window is 5 days so the previous trading day is always complete; the chart opens
+  zoomed to the last ~600 bars.

@@ -23,7 +23,7 @@ export function fakeChart() {
       return created
     }),
     panes: vi.fn(() => panes),
-    timeScale: vi.fn(() => ({ fitContent: vi.fn() })),
+    timeScale: vi.fn(() => ({ fitContent: vi.fn(), setVisibleLogicalRange: vi.fn() })),
     remove: vi.fn(),
   }
 }

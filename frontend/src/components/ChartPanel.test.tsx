@@ -86,7 +86,7 @@ describe('ChartPanel', () => {
 
     const [candles, , vwap] = latestChart().series
     const titles = candles.createPriceLine.mock.calls.map(([options]) => options.title)
-    expect(titles).toEqual(['PM High', 'PM Low'])
+    expect(titles).toEqual(['PM High', 'PM Low', 'OR High', 'OR Low'])
     expect(vwap.setData).toHaveBeenLastCalledWith([
       { time: expect.any(Number), value: 721 }, // (722 + 720 + 721) / 3
     ])

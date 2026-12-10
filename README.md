@@ -161,3 +161,9 @@ It is resumable: later runs only fetch bars newer than the last one stored.
 
 After a backfill, the **Chart** panel shows candlesticks and volume for any watchlist symbol
 (1m or 1d), read from the local database via `GET /api/bars`.
+
+
+## Credits
+
+- Market data: [Charles Schwab Trader API](https://developer.schwab.com/)
+- Charts: [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) (Apache 2.0)

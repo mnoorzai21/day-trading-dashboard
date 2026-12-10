@@ -14,3 +14,8 @@ export const MACD_COLOR = '#4f8cff'
 export const SIGNAL_COLOR = '#f5a524'
 export const MACD_UP = 'rgba(38, 194, 129, 0.5)'
 export const MACD_DOWN = 'rgba(255, 92, 92, 0.5)'
+
+// Horizontal levels (price lines). PM uses MUTED.
+export const PREVIOUS_DAY_COLOR = '#e6e9ef'
+export const OVERNIGHT_COLOR = '#3fb6c6'
+export const OPENING_RANGE_COLOR = '#ff8fab'
