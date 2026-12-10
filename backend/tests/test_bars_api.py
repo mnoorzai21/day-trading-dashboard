@@ -81,13 +81,13 @@ def test_symbol_is_case_insensitive(store: BarStore, client: TestClient) -> None
 
 def test_defaults_to_a_recent_window(store: BarStore, client: TestClient) -> None:
     now = datetime.now(UTC).replace(second=0, microsecond=0)
-    store.save([make_bar(now - timedelta(days=2)),
+    store.save([make_bar(now - timedelta(days=6)),
                make_bar(now - timedelta(hours=1))])
 
     response = client.get("/api/bars", params={"symbol": "AAPL"})
 
     assert response.status_code == 200
-    assert len(response.json()) == 1  # 1m default window is 1 day
+    assert len(response.json()) == 1  # 1m default window is 5 days
 
 
 @pytest.mark.parametrize(

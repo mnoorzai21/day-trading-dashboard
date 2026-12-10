@@ -1,6 +1,6 @@
-// Candlestick chart drawn by lightweight-charts: volume, VWAP, pre-market levels and moving
-// averages on the price pane, MACD in its own pane below. The chart is created once;
-// new data only replaces what each series shows.
+// Candlestick chart drawn by lightweight-charts: volume, VWAP, key levels and moving averages on
+// the price pane, MACD in its own pane below. The chart is created once; new data only replaces
+// what each series shows.
 
 import { useEffect, useRef } from 'react'
 import {
@@ -25,7 +25,10 @@ import {
   MACD_DOWN,
   MACD_UP,
   MUTED,
+  OPENING_RANGE_COLOR,
+  OVERNIGHT_COLOR,
   PANEL,
+  PREVIOUS_DAY_COLOR,
   SIGNAL_COLOR,
   SMA200_COLOR,
   VWAP_COLOR,
@@ -36,6 +39,9 @@ import type { Levels } from '../lib/levels'
 
 const MACD_PANE = 1
 const MACD_PANE_HEIGHT = 120
+// Open zoomed to roughly the last trading day; scroll left for the rest.
+const VISIBLE_BARS = 600
+const RIGHT_PADDING = 5
 
 interface ChartHandles {
   chart: IChartApi
@@ -143,13 +149,21 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
     }
   }, [])
 
-  // Replace the candles and volume whenever new bars arrive.
+  // Replace the candles and volume whenever new bars arrive, and zoom to the recent bars.
   useEffect(() => {
     const handles = handlesRef.current
     if (!handles) return
     handles.candles.setData(toCandles(bars))
     handles.volume.setData(toVolume(bars))
-    handles.chart.timeScale().fitContent()
+    const timeScale = handles.chart.timeScale()
+    if (bars.length > VISIBLE_BARS) {
+      timeScale.setVisibleLogicalRange({
+        from: bars.length - VISIBLE_BARS,
+        to: bars.length + RIGHT_PADDING,
+      })
+    } else {
+      timeScale.fitContent()
+    }
   }, [bars])
 
   // Moving averages and MACD.
@@ -170,7 +184,7 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
     )
   }, [indicators])
 
-  // Redraw VWAP and the pre-market lines whenever the levels change.
+  // Redraw VWAP and the key levels whenever they change.
   useEffect(() => {
     const handles = handlesRef.current
     if (!handles) return
@@ -178,21 +192,29 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
 
     for (const line of priceLinesRef.current) handles.candles.removePriceLine(line)
     const lines: IPriceLine[] = []
-    const addLine = (price: number | null, title: string) => {
-      if (price === null) return
+    const addLine = (price: number | undefined, title: string, color: string, style: LineStyle) => {
+      if (price === undefined) return
       lines.push(
         handles.candles.createPriceLine({
           price,
           title,
-          color: MUTED,
+          color,
           lineWidth: 1,
-          lineStyle: LineStyle.Dashed,
+          lineStyle: style,
           axisLabelVisible: true,
         }),
       )
     }
-    addLine(levels.preMarketHigh, 'PM High')
-    addLine(levels.preMarketLow, 'PM Low')
+    const { previousDay, overnight, preMarket, openingRange } = levels
+    addLine(previousDay?.high, 'PD High', PREVIOUS_DAY_COLOR, LineStyle.Solid)
+    addLine(previousDay?.low, 'PD Low', PREVIOUS_DAY_COLOR, LineStyle.Solid)
+    addLine(previousDay?.close, 'PD Close', PREVIOUS_DAY_COLOR, LineStyle.Dotted)
+    addLine(overnight?.high, 'ON High', OVERNIGHT_COLOR, LineStyle.Dotted)
+    addLine(overnight?.low, 'ON Low', OVERNIGHT_COLOR, LineStyle.Dotted)
+    addLine(preMarket?.high, 'PM High', MUTED, LineStyle.Dashed)
+    addLine(preMarket?.low, 'PM Low', MUTED, LineStyle.Dashed)
+    addLine(openingRange?.high, 'OR High', OPENING_RANGE_COLOR, LineStyle.LargeDashed)
+    addLine(openingRange?.low, 'OR Low', OPENING_RANGE_COLOR, LineStyle.LargeDashed)
     priceLinesRef.current = lines
   }, [levels])
 
