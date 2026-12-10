@@ -1,0 +1,76 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createChart } from 'lightweight-charts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Bar } from '../api/bars'
+import { toCandles } from '../lib/candles'
+import type { FakeChart } from '../test/chartMock'
+import { ChartPanel } from './ChartPanel'
+
+const BAR: Bar = {
+  symbol: 'SPY',
+  timeframe: '1m',
+  start: '2026-12-09T14:30:00Z',
+  open: '720.10',
+  high: '720.55',
+  low: '720.00',
+  close: '720.3427',
+  volume: 1479,
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status })
+}
+
+function latestChart(): FakeChart {
+  return vi.mocked(createChart).mock.results.at(-1)?.value as unknown as FakeChart
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('ChartPanel', () => {
+  it('draws the bars for the first watchlist symbol', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json([BAR]))
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<ChartPanel symbols={['SPY', 'TSLA']} />)
+
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+    expect(fetchMock).toHaveBeenCalledWith('/api/bars?symbol=SPY&timeframe=1m', expect.anything())
+    expect(latestChart().series[0].setData).toHaveBeenLastCalledWith(toCandles([BAR]))
+  })
+
+  it('refetches when the timeframe changes', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json([BAR])))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ChartPanel symbols={['SPY']} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '1d' }))
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/bars?symbol=SPY&timeframe=1d',
+        expect.anything(),
+      ),
+    )
+    expect(screen.getByRole('button', { name: '1d' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('tells the user to run the backfill when nothing is stored', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([])))
+
+    render(<ChartPanel symbols={['SPY']} />)
+
+    expect(await screen.findByText('No stored bars. Run the backfill.')).toBeInTheDocument()
+  })
+
+  it('shows an error message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, 500)))
+
+    render(<ChartPanel symbols={['SPY']} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500')
+  })
+})

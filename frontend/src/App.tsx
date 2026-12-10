@@ -1,3 +1,4 @@
+import { ChartPanel } from './components/ChartPanel'
 import { MarketBar } from './components/MarketBar'
 import { Panel } from './components/Panel'
 import { StatusBar } from './components/StatusBar'
@@ -26,7 +27,7 @@ export default function App() {
           <Watchlist rows={watchlistRows} status={live.status} />
         </Panel>
         <Panel title="Chart" area="chart">
-          Charts arrive in Phase 3.
+          <ChartPanel symbols={config?.watchlist ?? []} />
         </Panel>
         <Panel title="Scanner" area="scanner">
           Scanner arrives in Phase 4.
