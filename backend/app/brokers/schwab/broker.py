@@ -286,9 +286,12 @@ class SchwabBroker(BrokerAdapter):
     @staticmethod
     def _json(response: Any, what: str) -> dict[str, Any]:
         if response.status_code != 200:
-            raise BrokerError(
-                f"schwab: {what} request failed with HTTP {response.status_code}")
-        return response.json()
+            raise BrokerError(f"schwab: {what} request failed with HTTP {response.status_code}")
+        try:
+            return response.json()
+        except ValueError as exc:  # json.JSONDecodeError is a ValueError
+            # Schwab sometimes answers 200 with an empty body; treat it as a failed request.
+            raise BrokerError(f"schwab: {what} returned an invalid (non-JSON) response") from exc
 
     # Coming in later PRs
     async def place_order(self, request: OrderRequest) -> Order:
