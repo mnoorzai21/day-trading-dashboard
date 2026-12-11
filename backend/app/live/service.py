@@ -71,3 +71,7 @@ class LiveService:
             self.status = "error"
             self.error = str(exc)
             logger.warning("Live feed stopped: %s", exc)
+        except Exception as exc:
+            self.status = "error"
+            self.error = f"unexpected error: {exc!r}"
+            logger.exception("Live feed crashed")
