@@ -12,6 +12,7 @@ from app.brokers.schwab.book import BookFocus
 from app.live.books import BookHub
 from app.live.feed import prepare_metrics, run_feed
 from app.live.state import LiveState
+from app.live.tape import TapeHub
 from app.market.metrics import MetricsEngine
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ class LiveService:
     def __init__(self, broker_factory: Callable[[], Any]) -> None:
         self.state = LiveState()
         self.books = BookHub(BookFocus())
+        self.tape = TapeHub()
         self.status = "stopped"
         self.error: str | None = None
         self.symbols: list[str] = []
@@ -63,7 +65,7 @@ class LiveService:
             async with self._broker_factory() as broker:
                 await prepare_metrics(broker, engine, self.symbols)
                 self.status = "streaming"
-                await run_feed(broker, engine, self.state, self.symbols, self.books)
+                await run_feed(broker, engine, self.state, self.symbols, self.books, self.tape)
             self.status = "stopped"
         except (SchwabAuthError, BrokerError) as exc:
             self.status = "error"

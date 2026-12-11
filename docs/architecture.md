@@ -150,3 +150,15 @@ Findings from live tests (Dec 10, 2026):
   previous symbol is never shown under a new one. The panel shows 10 levels per side with one size
   scale for both sides, highlights the inside market, and pads prices to 2 decimals without
   rounding sub-penny quotes.
+  
+## Time & Sales (approximate tape)
+
+- Schwab's streamer has **no time-and-sales service** (schwab-py 1.x has no such stream), so trades
+  are inferred from Level 1 quotes by `TapeBuilder` (`app/market/tape.py`): when a symbol's total
+  volume rises, a trade happened, with size = the volume increase and price = the last price.
+- **Side:** at or above the previous quote's ask = buy, at or below its bid = sell, otherwise mid.
+  The previous quote is used because a lifted ask usually moves the next quote up.
+- **Granularity:** Schwab sends Level 1 about once per second, so each print sums roughly one
+  second of trading (verified live, Dec 11). It shows buying vs. selling pressure, not every tick.
+- `TapeHub` (`app/live/tape.py`) keeps the last 200 prints per watchlist symbol;
+  `/ws/tape/{symbol}` sends them as a snapshot, then each new trade.

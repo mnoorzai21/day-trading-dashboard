@@ -9,9 +9,11 @@ from app.brokers.base import BrokerAdapter, BrokerError
 from app.brokers.models import OrderBook, Timeframe
 from app.live.books import BookHub
 from app.live.state import LiveState
+from app.live.tape import TapeHub
 from app.market.metrics import MetricsEngine
 from app.market.rvol import VolumeProfile
 from app.market.sessions import trade_date
+from app.market.tape import TapeBuilder
 
 logger = logging.getLogger(__name__)
 
@@ -50,16 +52,23 @@ async def run_feed(
     state: LiveState,
     symbols: Sequence[str],
     books: BookHub | None = None,
+    tape: TapeHub | None = None,
 ) -> None:
     """Stream live quotes (and Level 2 books, if a hub is given) and publish them until cancelled.
 
-    Quotes become metrics for the watchlist; books go to whoever watches that symbol.
+    Quotes become metrics for the watchlist and, if a tape hub is given, inferred trades for
+    Time & Sales; books go to whoever watches that symbol.
     """
     focus = books.focus if books is not None else None
+    builder = TapeBuilder()
     async with aclosing(broker.stream_market(symbols, focus)) as events:
         async for event in events:
             if isinstance(event, OrderBook):
                 if books is not None:
                     books.publish(event)
-            else:
-                state.publish(engine.update(event))
+                continue
+            state.publish(engine.update(event))
+            if tape is not None:
+                trade = builder.update(event)
+                if trade is not None:
+                    tape.publish(trade)

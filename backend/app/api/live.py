@@ -13,6 +13,7 @@ from app.config import Settings
 from app.live.service import LiveService
 from app.live.state import Subscription
 from app.market.metrics import SymbolMetrics
+from app.market.tape import Trade
 
 router = APIRouter()
 
@@ -129,4 +130,30 @@ async def book_updates(
     async with live.books.watch(symbol) as books:
         await websocket.accept()
         sender = asyncio.create_task(_send_books(websocket, books))
+        await _wait_for_disconnect(websocket, sender)
+
+
+async def _send_trades(websocket: WebSocket, trades: Subscription[Trade]) -> None:
+    async for trade in trades:
+        await websocket.send_json({"type": "trade", "data": trade.model_dump(mode="json")})
+
+
+@router.websocket("/ws/tape/{symbol}")
+async def tape_updates(
+    websocket: WebSocket,
+    symbol: Annotated[str, Path(min_length=1, max_length=12)],
+    settings: SettingsDep,
+) -> None:
+    """Send the symbol's recent trades, then each new trade, until the client disconnects."""
+    if await _reject_foreign_origin(websocket, settings):
+        return
+
+    await websocket.accept()
+    live = _service(websocket)
+    async with live.tape.watch(symbol) as trades:
+        # Start listening before reading the history, so no trade can fall between the two.
+        recent = [trade.model_dump(mode="json")
+                  for trade in live.tape.recent(symbol)]
+        await websocket.send_json({"type": "snapshot", "data": recent})
+        sender = asyncio.create_task(_send_trades(websocket, trades))
         await _wait_for_disconnect(websocket, sender)
