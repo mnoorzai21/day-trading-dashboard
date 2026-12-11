@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { ChartPanel } from './components/ChartPanel'
+import { Level2 } from './components/Level2'
 import { MarketBar } from './components/MarketBar'
 import { Panel } from './components/Panel'
 import { StatusBar } from './components/StatusBar'
@@ -12,6 +14,10 @@ export default function App() {
   const health = useHealth()
   const live = useLiveMetrics()
   const config = useLiveConfig(live.status === 'open')
+
+  // The chart's symbol lives here, so the Level 2 panel can follow the chart.
+  const [picked, setPicked] = useState<string | null>(null)
+  const chartSymbol = picked ?? config?.watchlist[0] ?? 'SPY'
 
   const watchlistRows = config ? pickRows(live.rows, config.watchlist) : live.rows
 
@@ -27,7 +33,11 @@ export default function App() {
           <Watchlist rows={watchlistRows} status={live.status} />
         </Panel>
         <Panel title="Chart" area="chart">
-          <ChartPanel symbols={config?.watchlist ?? []} />
+          <ChartPanel
+            symbols={config?.watchlist ?? []}
+            symbol={chartSymbol}
+            onSymbolChange={setPicked}
+          />
         </Panel>
         <Panel title="Scanner" area="scanner">
           Scanner arrives in Phase 4.

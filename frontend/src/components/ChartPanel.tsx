@@ -28,12 +28,12 @@ const LEGEND: [label: string, color: string, intradayOnly: boolean][] = [
 
 interface ChartPanelProps {
   symbols: string[]
+  symbol: string // owned by App, so other panels (Level 2) can follow it
+  onSymbolChange: (symbol: string) => void
 }
 
-export function ChartPanel({ symbols }: ChartPanelProps) {
-  const [picked, setPicked] = useState<string | null>(null)
+export function ChartPanel({ symbols, symbol, onSymbolChange }: ChartPanelProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('1m')
-  const symbol = picked ?? symbols[0] ?? 'SPY'
   const options = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
   const state = useBars(symbol, timeframe)
   const bars = state.status === 'ready' ? state.bars : NO_BARS
@@ -49,7 +49,7 @@ export function ChartPanel({ symbols }: ChartPanelProps) {
         <select
           aria-label="Symbol"
           value={symbol}
-          onChange={(event) => setPicked(event.target.value)}
+          onChange={(event) => onSymbolChange(event.target.value)}
         >
           {options.map((option) => (
             <option key={option}>{option}</option>
