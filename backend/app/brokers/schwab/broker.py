@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import lru_cache
@@ -14,9 +14,19 @@ from schwab.streaming import StreamClient
 from websockets.exceptions import ConnectionClosed
 
 from app.brokers.base import BrokerAdapter, BrokerError
-from app.brokers.models import Account, Bar, Order, OrderRequest, Position, Quote, Timeframe
+from app.brokers.models import (
+    Account,
+    Bar,
+    Order,
+    OrderBook,
+    OrderRequest,
+    Position,
+    Quote,
+    Timeframe,
+)
 from app.brokers.rate_limit import RateLimiter
 from app.brokers.schwab.auth import load_client
+from app.brokers.schwab.book import BookFocus, BookPicker, parse_book
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -175,8 +185,8 @@ class SchwabBroker(BrokerAdapter):
         return parse_quotes(payload, now=datetime.now(UTC))
 
     async def get_history(
-            self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
-        ) -> list[Bar]:
+        self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
+    ) -> list[Bar]:
         method_name = _HISTORY_METHODS.get(timeframe)
         if method_name is None:
             raise BrokerError(f"schwab: {timeframe} history is not supported")
@@ -191,11 +201,26 @@ class SchwabBroker(BrokerAdapter):
 
     async def stream_quotes(self, symbols: Sequence[str]) -> AsyncIterator[Quote]:
         """Yield live quotes as Schwab pushes them, reconnecting if the connection drops."""
+        async with aclosing(self.stream_market(symbols)) as events:
+            async for event in events:
+                if isinstance(event, Quote):
+                    yield event
+
+    async def stream_market(
+        self, symbols: Sequence[str], focus: BookFocus | None = None
+    ) -> AsyncIterator[Quote | OrderBook]:
+        """Yield live quotes, plus Level 2 books for `focus.symbol`, over ONE connection.
+
+        Schwab allows a single streaming connection per account, so books share it with quotes.
+        Only this loop changes subscriptions (between messages), so no two tasks ever use the
+        connection at once. After a reconnect, quotes and the focused book are subscribed again.
+        """
         keys = [symbol.strip().upper() for symbol in symbols]
         client = self.client  # fails fast if not connected
         state: dict[str, dict[str, Any]] = {}
-        pending: deque[Quote] = deque()
+        pending: deque[Quote | OrderBook] = deque()
         last_sent: dict[str, Quote] = {}
+        picker = BookPicker()
 
         def on_level_one(message: dict[str, Any]) -> None:
             for entry in message.get("content", []):
@@ -204,15 +229,30 @@ class SchwabBroker(BrokerAdapter):
                     last_sent[quote.symbol] = quote
                     pending.append(quote)
 
+        def on_book(message: dict[str, Any]) -> None:
+            wanted = focus.symbol if focus is not None else None
+            for entry in message.get("content", []):
+                if entry.get("key") != wanted:
+                    continue  # e.g. a late book for the symbol we just switched away from
+                book = parse_book(message.get("service", ""), entry)
+                if picker.accept(book):
+                    pending.append(book)
+
         failures = 0
         while True:
             stream = self._stream_factory(client)
             stream.add_level_one_equity_handler(
                 on_level_one)  # before subscribing
+            if focus is not None:
+                stream.add_nasdaq_book_handler(on_book)
+                stream.add_nyse_book_handler(on_book)
+            book_symbol: str | None = None  # what THIS connection is subscribed to
             try:
                 await stream.login()
                 await stream.level_one_equity_subs(keys, fields=STREAM_FIELDS)
                 while True:
+                    if focus is not None and focus.symbol != book_symbol:
+                        book_symbol = await self._switch_book(stream, book_symbol, focus.symbol)
                     await stream.handle_message()
                     failures = 0  # data is flowing, so the connection is healthy
                     while pending:
@@ -229,6 +269,19 @@ class SchwabBroker(BrokerAdapter):
             finally:
                 with suppress(*_CONNECTION_ERRORS):
                     await stream.logout()
+
+    @staticmethod
+    async def _switch_book(stream: Any, old: str | None, new: str | None) -> str | None:
+        """Point this connection's Level 2 subscriptions at `new` (None = no book)."""
+        if new is None:
+            if old is not None:
+                await stream.nasdaq_book_unsubs([old])
+                await stream.nyse_book_unsubs([old])
+        else:
+            # SUBS replaces the service's previous subscription, so switching needs no UNSUBS.
+            await stream.nasdaq_book_subs([new])
+            await stream.nyse_book_subs([new])
+        return new
 
     @staticmethod
     def _json(response: Any, what: str) -> dict[str, Any]:

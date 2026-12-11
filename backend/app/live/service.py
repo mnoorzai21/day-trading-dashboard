@@ -8,6 +8,8 @@ from typing import Any
 
 from app.brokers.base import BrokerError
 from app.brokers.schwab.auth import SchwabAuthError
+from app.brokers.schwab.book import BookFocus
+from app.live.books import BookHub
 from app.live.feed import prepare_metrics, run_feed
 from app.live.state import LiveState
 from app.market.metrics import MetricsEngine
@@ -16,10 +18,11 @@ logger = logging.getLogger(__name__)
 
 
 class LiveService:
-    """Owns the live state and the background task that keeps it updated."""
+    """Owns the live state, the book hub, and the background task that keeps them updated."""
 
     def __init__(self, broker_factory: Callable[[], Any]) -> None:
         self.state = LiveState()
+        self.books = BookHub(BookFocus())
         self.status = "stopped"
         self.error: str | None = None
         self.symbols: list[str] = []
@@ -60,7 +63,7 @@ class LiveService:
             async with self._broker_factory() as broker:
                 await prepare_metrics(broker, engine, self.symbols)
                 self.status = "streaming"
-                await run_feed(broker, engine, self.state, self.symbols)
+                await run_feed(broker, engine, self.state, self.symbols, self.books)
             self.status = "stopped"
         except (SchwabAuthError, BrokerError) as exc:
             self.status = "error"

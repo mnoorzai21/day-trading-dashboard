@@ -3,35 +3,36 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Self
+from typing import Generic, Self, TypeVar
 
 from app.market.metrics import SymbolMetrics
 
 DEFAULT_QUEUE_SIZE = 1000
 
+T = TypeVar("T")
 
-class Subscription:
+
+class Subscription(Generic[T]):
     """One listener's queue of updates. Read them with `async for update in subscription`."""
 
     def __init__(self, maxsize: int) -> None:
-        self._queue: asyncio.Queue[SymbolMetrics] = asyncio.Queue(
-            maxsize=maxsize)
+        self._queue: asyncio.Queue[T] = asyncio.Queue(maxsize=maxsize)
         self.dropped = 0
 
-    def push(self, metrics: SymbolMetrics) -> None:
+    def push(self, item: T) -> None:
         """Add an update. If this listener falls behind and its queue is full, drop the oldest."""
         if self._queue.full():
             self._queue.get_nowait()
             self.dropped += 1
-        self._queue.put_nowait(metrics)
+        self._queue.put_nowait(item)
 
-    async def get(self) -> SymbolMetrics:
+    async def get(self) -> T:
         return await self._queue.get()
 
     def __aiter__(self) -> Self:
         return self
 
-    async def __anext__(self) -> SymbolMetrics:
+    async def __anext__(self) -> T:
         return await self.get()
 
 
@@ -40,7 +41,7 @@ class LiveState:
 
     def __init__(self, queue_size: int = DEFAULT_QUEUE_SIZE) -> None:
         self._latest: dict[str, SymbolMetrics] = {}
-        self._subscribers: set[Subscription] = set()
+        self._subscribers: set[Subscription[SymbolMetrics]] = set()
         self._queue_size = queue_size
 
     def publish(self, metrics: SymbolMetrics) -> None:
@@ -65,9 +66,9 @@ class LiveState:
         return len(self._subscribers)
 
     @asynccontextmanager
-    async def subscribe(self) -> AsyncIterator[Subscription]:
+    async def subscribe(self) -> AsyncIterator[Subscription[SymbolMetrics]]:
         """Listen for updates inside an `async with` block; stops listening when the block ends."""
-        subscription = Subscription(self._queue_size)
+        subscription = Subscription[SymbolMetrics](self._queue_size)
         self._subscribers.add(subscription)
         try:
             yield subscription
