@@ -76,4 +76,16 @@ describe('Level2', () => {
     expect(screen.getByText('Spread 0.03')).toBeInTheDocument()
     expect(screen.getByText('NSDQ +2')).toHaveAttribute('title', 'NSDQ, ARCX, IEXG')
   })
+
+  it('always draws 10 rows per side, so the panel never changes size', () => {
+    const { container } = render(<Level2 symbol="AAPL" />)
+    act(() => {
+      MockWebSocket.instances[0].open()
+      MockWebSocket.instances[0].receive({ type: 'book', data: BOOK }) // only 2 levels per side
+    })
+
+    expect(container.querySelectorAll('.level2-bids tbody tr')).toHaveLength(10)
+    expect(container.querySelectorAll('.level2-asks tbody tr')).toHaveLength(10)
+    expect(container.querySelectorAll('.level2-empty')).toHaveLength(16) // 8 placeholders per side
+  })
 })

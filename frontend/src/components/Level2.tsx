@@ -13,6 +13,9 @@ interface SideProps {
 }
 
 function Side({ label, levels, maxSize }: SideProps) {
+  // Always DEPTH rows, so the panel keeps its size as levels come and go.
+  const rows: (BookLevel | undefined)[] = Array.from({ length: DEPTH }, (_, i) => levels[i])
+
   return (
     <table className={`level2-side level2-${label.toLowerCase()}`} aria-label={label}>
       <thead>
@@ -23,16 +26,26 @@ function Side({ label, levels, maxSize }: SideProps) {
         </tr>
       </thead>
       <tbody>
-        {levels.map((level, i) => (
-          <tr key={level.price} className={i === 0 ? 'level2-inside' : undefined}>
-            <td title={level.venues.join(', ')}>{venueLabel(level.venues)}</td>
-            <td className="level2-price">{displayPrice(level.price)}</td>
-            <td className="level2-size">
-              <span className="level2-bar" style={{ width: `${(level.size / maxSize) * 100}%` }} />
-              <span className="level2-size-value">{level.size.toLocaleString()}</span>
-            </td>
-          </tr>
-        ))}
+        {rows.map((level, i) =>
+          level ? (
+            <tr key={level.price} className={i === 0 ? 'level2-inside' : undefined}>
+              <td title={level.venues.join(', ')}>{venueLabel(level.venues)}</td>
+              <td className="level2-price">{displayPrice(level.price)}</td>
+              <td className="level2-size">
+                <span
+                  className="level2-bar"
+                  style={{ width: `${(level.size / maxSize) * 100}%` }}
+                />
+                <span className="level2-size-value">{level.size.toLocaleString()}</span>
+              </td>
+            </tr>
+          ) : (
+            // A blank placeholder row keeps the height; hidden from screen readers.
+            <tr key={`empty-${i}`} className="level2-empty" aria-hidden="true">
+              <td colSpan={3}>&nbsp;</td>
+            </tr>
+          ),
+        )}
       </tbody>
     </table>
   )

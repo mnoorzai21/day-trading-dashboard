@@ -360,6 +360,26 @@ body {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-mono);
+  table-layout: fixed;
+}
+
+/* Fixed column widths: changing venues or sizes can't make the columns slide. */
+.level2-side th:nth-child(1) {
+  width: 36%;
+}
+
+.level2-side th:nth-child(2) {
+  width: 34%;
+}
+
+.level2-side th:nth-child(3) {
+  width: 30%;
+}
+
+.level2-side td {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .level2-side th {
