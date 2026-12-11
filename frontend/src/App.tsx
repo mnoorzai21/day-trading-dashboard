@@ -4,6 +4,7 @@ import { Level2 } from './components/Level2'
 import { MarketBar } from './components/MarketBar'
 import { Panel } from './components/Panel'
 import { StatusBar } from './components/StatusBar'
+import { TimeAndSales } from './components/TimeAndSales'
 import { Watchlist } from './components/Watchlist'
 import { useHealth } from './hooks/useHealth'
 import { useLiveConfig } from './hooks/useLiveConfig'
@@ -41,6 +42,9 @@ export default function App() {
         </Panel>
         <Panel title="Level 2" area="level2">
           <Level2 symbol={chartSymbol} />
+        </Panel>
+        <Panel title="Time & Sales" area="tape">
+          <TimeAndSales symbol={chartSymbol} />
         </Panel>
         <Panel title="Scanner" area="scanner">
           Scanner arrives in Phase 4.

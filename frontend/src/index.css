@@ -98,7 +98,8 @@ body {
   grid-template-areas:
     'watchlist scanner'
     'chart level2'
-    'chart news';
+    'chart tape'
+    'news news';
 }
 
 .panel {
@@ -136,6 +137,7 @@ body {
       'watchlist'
       'chart'
       'level2'
+      'tape'
       'scanner'
       'news';
   }
@@ -351,6 +353,7 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  align-items: start;
 }
 
 .level2-side {
@@ -410,4 +413,91 @@ body {
 
 .level2-size-value {
   position: relative; /* draws the number above its bar */
+}
+
+/* Time & Sales */
+.tape {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.tape-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.tape-header strong {
+  color: var(--text);
+}
+
+.tape-stale {
+  color: var(--warn);
+}
+
+.tape-message {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.tape-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.tape-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+}
+
+.tape-table th {
+  position: sticky;
+  top: 0;
+  padding: 2px 6px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: right;
+}
+
+.tape-table td {
+  padding: 1px 6px;
+  text-align: right;
+}
+
+.tape-table th:first-child,
+.tape-table td:first-child {
+  text-align: left;
+}
+
+.tape-buy td {
+  color: var(--up);
+}
+
+.tape-sell td {
+  color: var(--down);
+}
+
+.tape-mid td {
+  color: var(--text-muted);
+}
+
+.tape-large td {
+  font-weight: 700;
+}
+
+.tape-buy.tape-large {
+  background: rgba(38, 194, 129, 0.15);
+}
+
+.tape-sell.tape-large {
+  background: rgba(255, 92, 92, 0.15);
+}
+
+.tape-mid.tape-large {
+  background: rgba(138, 147, 166, 0.15);
 }
