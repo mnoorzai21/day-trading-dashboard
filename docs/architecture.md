@@ -144,3 +144,9 @@ Findings from live tests (Dec 10, 2026):
 - **Endpoint:** `/ws/book/{symbol}` (same origin allowlist as `/ws/live`) sends
   `{"type": "book", "data": OrderBook}` messages. `stream_quotes()` remains as a quotes-only
   wrapper for the CLI.
+  - **Frontend panel:** `App` owns the chart's symbol (lifted state), so the chart and the
+  `Level2` panel always show the same symbol. `useBook(symbol)` opens `/ws/book/{symbol}`,
+  reconnects with the same backoff as `/ws/live`, and tags state with its URL, so a book for a
+  previous symbol is never shown under a new one. The panel shows 10 levels per side with one size
+  scale for both sides, highlights the inside market, and pads prices to 2 decimals without
+  rounding sub-penny quotes.

@@ -39,6 +39,9 @@ export default function App() {
             onSymbolChange={setPicked}
           />
         </Panel>
+        <Panel title="Level 2" area="level2">
+          <Level2 symbol={chartSymbol} />
+        </Panel>
         <Panel title="Scanner" area="scanner">
           Scanner arrives in Phase 4.
         </Panel>
