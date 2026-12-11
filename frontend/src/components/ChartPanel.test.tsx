@@ -25,6 +25,10 @@ function latestChart(): FakeChart {
   return vi.mocked(createChart).mock.results.at(-1)?.value as unknown as FakeChart
 }
 
+function renderPanel(symbols: string[]) {
+  return render(<ChartPanel symbols={symbols} symbol={symbols[0]} onSymbolChange={() => {}} />)
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -34,7 +38,7 @@ describe('ChartPanel', () => {
     const fetchMock = vi.fn().mockResolvedValue(json([BAR]))
     vi.stubGlobal('fetch', fetchMock)
 
-    render(<ChartPanel symbols={['SPY', 'TSLA']} />)
+    renderPanel(['SPY', 'TSLA'])
 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
@@ -45,8 +49,7 @@ describe('ChartPanel', () => {
   it('refetches when the timeframe changes', async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json([BAR])))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ChartPanel symbols={['SPY']} />)
-
+    renderPanel(['SPY', 'TSLA'])
     fireEvent.click(screen.getByRole('button', { name: '1d' }))
 
     await waitFor(() =>
@@ -61,15 +64,14 @@ describe('ChartPanel', () => {
   it('tells the user to run the backfill when nothing is stored', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([])))
 
-    render(<ChartPanel symbols={['SPY']} />)
-
+    renderPanel(['SPY', 'TSLA'])
     expect(await screen.findByText('No stored bars. Run the backfill.')).toBeInTheDocument()
   })
 
   it('shows an error message', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, 500)))
 
-    render(<ChartPanel symbols={['SPY']} />)
+    renderPanel(['SPY', 'TSLA'])
 
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500')
   })
@@ -81,7 +83,7 @@ describe('ChartPanel', () => {
     ]
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(bars)))
 
-    render(<ChartPanel symbols={['SPY']} />)
+    renderPanel(['SPY', 'TSLA'])
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
 
     const [candles, , vwap] = latestChart().series
@@ -102,7 +104,7 @@ describe('ChartPanel', () => {
     }))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(bars)))
 
-    render(<ChartPanel symbols={['SPY']} />)
+    renderPanel(['SPY', 'TSLA'])
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
 
     const chart = latestChart()

@@ -4,6 +4,13 @@ import App from './App'
 import { MockWebSocket } from './test/mockWebSocket'
 import { makeMetrics } from './test/factories'
 
+/** The /ws/live socket. Found by URL, because other panels (Level 2) open sockets too. */
+function liveSocket(): MockWebSocket {
+  const socket = MockWebSocket.instances.find((s) => s.url.endsWith('/ws/live'))
+  if (!socket) throw new Error('no /ws/live socket was opened')
+  return socket
+}
+
 const healthy = {
   status: 'ok',
   version: '0.1.0',
@@ -55,7 +62,7 @@ describe('App', () => {
     )
 
     render(<App />)
-    const socket = MockWebSocket.instances[0]
+    const socket = liveSocket()
     act(() => {
       socket.open()
       socket.receive({
