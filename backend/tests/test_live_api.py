@@ -43,6 +43,10 @@ class StubBroker:
             yield quote
         await asyncio.Event().wait()  # keep the stream open until cancelled
 
+    async def stream_market(self, symbols, focus=None):
+        async for quote in self.stream_quotes(symbols):
+            yield quote
+
 
 class FailingBroker:
     """Acts like Schwab when there is no saved login."""

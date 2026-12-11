@@ -3,7 +3,8 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from app.brokers.schwab.book import parse_book
+from app.brokers.models import OrderBook
+from app.brokers.schwab.book import BookFocus, BookPicker, parse_book
 
 # Top of the AAPL NASDAQ_BOOK captured on Dec 10, 2026 (sequence numbers omitted).
 AAPL = {
@@ -86,3 +87,53 @@ def test_a_missing_side_is_empty() -> None:
     assert book.asks == ()
     assert book.best_bid is None
     assert book.best_ask is None
+
+
+def _book(service: str, symbol: str, *, empty: bool = False) -> OrderBook:
+    entry = {"key": symbol, "BOOK_TIME": 1796935804607}
+    if not empty:
+        entry["BIDS"] = AAPL["BIDS"]
+    return parse_book(service, entry)
+
+
+def test_focus_normalizes_and_clears() -> None:
+    focus = BookFocus()
+    assert focus.symbol is None
+
+    focus.set(" tsla ")
+    assert focus.symbol == "TSLA"
+
+    focus.set(None)
+    assert focus.symbol is None
+
+
+def test_picker_uses_nasdaq_for_nasdaq_listed_symbols() -> None:
+    picker = BookPicker()
+
+    assert picker.accept(_book("NASDAQ_BOOK", "AAPL"))
+    assert picker.accept(_book("NASDAQ_BOOK", "AAPL"))  # NYSE never sends AAPL
+
+
+def test_picker_switches_to_nyse_once_it_has_data() -> None:
+    picker = BookPicker()
+
+    assert picker.accept(_book("NASDAQ_BOOK", "SPY")
+                         )  # shown until NYSE speaks
+    assert picker.accept(_book("NYSE_BOOK", "SPY"))
+    assert not picker.accept(_book("NASDAQ_BOOK", "SPY")
+                             )  # NYSE wins from now on
+
+
+def test_picker_ignores_an_empty_nyse_book() -> None:
+    picker = BookPicker()
+
+    assert not picker.accept(_book("NYSE_BOOK", "AAPL", empty=True))
+    assert picker.accept(_book("NASDAQ_BOOK", "AAPL"))
+
+
+def test_picker_remembers_each_symbol_separately() -> None:
+    picker = BookPicker()
+    picker.accept(_book("NYSE_BOOK", "SPY"))
+
+    assert picker.accept(_book("NASDAQ_BOOK", "TSLA"))
+    assert not picker.accept(_book("NASDAQ_BOOK", "SPY"))

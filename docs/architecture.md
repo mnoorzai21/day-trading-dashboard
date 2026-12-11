@@ -132,3 +132,15 @@ Findings from live tests (Dec 10, 2026):
   disconnect the server's feed.
 - `parse_book()` (`app/brokers/schwab/book.py`) turns one book entry into an `OrderBook`: exact
   `Decimal` prices via `str()`, uppercase venues, best prices first on both sides.
+  - **Streaming design:** `SchwabBroker.stream_market(symbols, focus)` carries Level 1 quotes and
+  Level 2 books on the one connection. `BookFocus` holds the wanted symbol; the WebSocket endpoint
+  sets it, and only the stream loop acts on it (between messages), so no two tasks use the
+  connection. Each connection tracks what it has subscribed, so after a reconnect the book is
+  re-subscribed automatically. Late books for a previous symbol are dropped; `BookPicker` applies
+  the NYSE-vs-NASDAQ rule.
+- **`BookHub`** (`app/live/books.py`): books go to watchers of their symbol; the newest watcher sets
+  the focus, which returns to the previous watcher (or clears) when it leaves. Queues hold 5
+  snapshots and drop the oldest, since only the newest book matters.
+- **Endpoint:** `/ws/book/{symbol}` (same origin allowlist as `/ws/live`) sends
+  `{"type": "book", "data": OrderBook}` messages. `stream_quotes()` remains as a quotes-only
+  wrapper for the CLI.

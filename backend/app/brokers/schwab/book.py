@@ -40,3 +40,36 @@ def parse_book(service: str, content: Mapping[str, Any]) -> OrderBook:
         bids=tuple(sorted(bids, key=lambda level: level.price, reverse=True)),
         asks=tuple(sorted(asks, key=lambda level: level.price)),
     )
+
+
+class BookFocus:
+    """Which symbol's Level 2 book the stream should carry (None = no book).
+
+    Anyone may set it, but only the stream loop reads it and changes subscriptions, so a single
+    task ever talks to Schwab's connection (Schwab allows one streaming connection per account).
+    """
+
+    def __init__(self) -> None:
+        self.symbol: str | None = None
+
+    def set(self, symbol: str | None) -> None:
+        self.symbol = symbol.strip().upper() if symbol else None
+
+
+class BookPicker:
+    """Chooses which book to show for each symbol.
+
+    NYSE_BOOK only sends data for NYSE/Arca-listed symbols, and for those it is the real montage;
+    NASDAQ_BOOK covers everything else. So once a symbol's NYSE book has had any levels, NYSE wins
+    for that symbol; until then, NASDAQ is shown.
+    """
+
+    def __init__(self) -> None:
+        self._nyse_listed: set[str] = set()
+
+    def accept(self, book: OrderBook) -> bool:
+        if book.book == "NYSE":
+            if book.bids or book.asks:
+                self._nyse_listed.add(book.symbol)
+            return book.symbol in self._nyse_listed
+        return book.symbol not in self._nyse_listed

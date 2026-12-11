@@ -1,4 +1,4 @@
-"""Connects a broker's live stream to the metrics engine and the live state."""
+"""Connects a broker's live stream to the metrics engine, the live state and the book hub."""
 
 import logging
 from collections.abc import Sequence
@@ -6,7 +6,8 @@ from contextlib import aclosing
 from datetime import UTC, datetime, timedelta
 
 from app.brokers.base import BrokerAdapter, BrokerError
-from app.brokers.models import Timeframe
+from app.brokers.models import OrderBook, Timeframe
+from app.live.books import BookHub
 from app.live.state import LiveState
 from app.market.metrics import MetricsEngine
 from app.market.rvol import VolumeProfile
@@ -48,8 +49,17 @@ async def run_feed(
     engine: MetricsEngine,
     state: LiveState,
     symbols: Sequence[str],
+    books: BookHub | None = None,
 ) -> None:
-    """Stream live quotes, turn each into metrics, and publish them until cancelled."""
-    async with aclosing(broker.stream_quotes(symbols)) as quotes:
-        async for quote in quotes:
-            state.publish(engine.update(quote))
+    """Stream live quotes (and Level 2 books, if a hub is given) and publish them until cancelled.
+
+    Quotes become metrics for the watchlist; books go to whoever watches that symbol.
+    """
+    focus = books.focus if books is not None else None
+    async with aclosing(broker.stream_market(symbols, focus)) as events:
+        async for event in events:
+            if isinstance(event, OrderBook):
+                if books is not None:
+                    books.publish(event)
+            else:
+                state.publish(engine.update(event))

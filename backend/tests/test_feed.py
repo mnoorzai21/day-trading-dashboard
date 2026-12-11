@@ -47,6 +47,10 @@ class StubBroker:
         for quote in self.quotes:
             yield quote
 
+    async def stream_market(self, symbols, focus=None):
+        async for quote in self.stream_quotes(symbols):
+            yield quote
+
 
 async def test_prepare_builds_profile_from_past_days_and_seeds_today():
     broker = StubBroker(
