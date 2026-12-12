@@ -115,6 +115,14 @@ Implemented in `backend/app/market/`:
   high/low (20:00 ET the evening before → 4:00 ET), pre-market high/low and a 5-minute opening
   range. The 1m window is 5 days so the previous trading day is always complete; the chart opens
   zoomed to the last ~600 bars.
+  - **Chart times:** lightweight-charts has no time zones and starts days at UTC midnight, so the
+  chart gets wall-clock times (`toChartTime`): intraday bars are shifted by the viewer's UTC offset
+  (per bar, so daylight saving is handled), and daily bars sit at midnight of their New York trading
+  date. The chart zooms once per symbol and timeframe, after every series has its data.
+- **Daily bars:** Schwab stamps an unfinished day at midnight New York and a finished day at
+  midnight Chicago, which created two rows per day. `parse_candles` now pins daily bars to midnight
+  New York; migration `0002` deleted the old daily bars so the backfill reloaded a clean year.
+  `lastPerTime` and `ChartErrorBoundary` keep any remaining bad data from crashing the dashboard.
 
 ## Level 2 (order book)
 

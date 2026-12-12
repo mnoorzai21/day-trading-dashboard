@@ -15,9 +15,12 @@ export function toTime(iso: string): UTCTimestamp {
   return Math.floor(Date.parse(iso) / 1000) as UTCTimestamp
 }
 
-export function toCandles(bars: Bar[]): CandlestickData<UTCTimestamp>[] {
+export function toCandles(
+  bars: Bar[],
+  time: (iso: string) => UTCTimestamp = toTime,
+): CandlestickData<UTCTimestamp>[] {
   return bars.map((bar) => ({
-    time: toTime(bar.start),
+    time: time(bar.start),
     open: Number(bar.open),
     high: Number(bar.high),
     low: Number(bar.low),
@@ -25,9 +28,12 @@ export function toCandles(bars: Bar[]): CandlestickData<UTCTimestamp>[] {
   }))
 }
 
-export function toVolume(bars: Bar[]): HistogramData<UTCTimestamp>[] {
+export function toVolume(
+  bars: Bar[],
+  time: (iso: string) => UTCTimestamp = toTime,
+): HistogramData<UTCTimestamp>[] {
   return bars.map((bar) => ({
-    time: toTime(bar.start),
+    time: time(bar.start),
     value: bar.volume,
     color: Number(bar.close) >= Number(bar.open) ? UP_VOLUME : DOWN_VOLUME,
   }))

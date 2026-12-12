@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from functools import lru_cache
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from schwab.streaming import StreamClient
 from websockets.exceptions import ConnectionClosed
@@ -88,21 +89,40 @@ def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
     return quotes
 
 
+NEW_YORK = ZoneInfo("America/New_York")
+
+
+def _daily_start(moment: datetime) -> datetime:
+    """Pin a daily bar to midnight New York on its trading date.
+
+    Schwab stamps a day that is still in progress at midnight New York time and a finished day at
+    midnight Chicago time (one hour later). Without this, the finished bar would be stored as a
+    second row next to the partial one instead of replacing it.
+    """
+    trading_date = moment.astimezone(NEW_YORK).date()
+    return datetime.combine(trading_date, datetime.min.time(), tzinfo=NEW_YORK).astimezone(UTC)
+
+
 def parse_candles(symbol: str, timeframe: Timeframe, payload: dict[str, Any]) -> list[Bar]:
     """Turn Schwab's price history JSON into our Bar models, oldest first."""
-    return [
-        Bar(
-            symbol=symbol,
-            timeframe=timeframe,
-            start=_from_millis(candle["datetime"]),
-            open=_decimal(candle["open"]),
-            high=_decimal(candle["high"]),
-            low=_decimal(candle["low"]),
-            close=_decimal(candle["close"]),
-            volume=int(candle.get("volume") or 0),
+    bars = []
+    for candle in payload.get("candles", []):
+        start = _from_millis(candle["datetime"])
+        if timeframe is Timeframe.DAY_1:
+            start = _daily_start(start)
+        bars.append(
+            Bar(
+                symbol=symbol,
+                timeframe=timeframe,
+                start=start,
+                open=_decimal(candle["open"]),
+                high=_decimal(candle["high"]),
+                low=_decimal(candle["low"]),
+                close=_decimal(candle["close"]),
+                volume=int(candle.get("volume") or 0),
+            )
         )
-        for candle in payload.get("candles", [])
-    ]
+    return bars
 
 
 def merge_level_one(
