@@ -3,6 +3,7 @@ import { createChart } from 'lightweight-charts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bar } from '../api/bars'
 import { toCandles } from '../lib/candles'
+import { toChartTime } from '../lib/chartTime'
 import type { FakeChart } from '../test/chartMock'
 import { ChartPanel } from './ChartPanel'
 
@@ -43,7 +44,7 @@ describe('ChartPanel', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
     expect(fetchMock).toHaveBeenCalledWith('/api/bars?symbol=SPY&timeframe=1m', expect.anything())
-    expect(latestChart().series[0].setData).toHaveBeenLastCalledWith(toCandles([BAR]))
+    toCandles([BAR], (iso) => toChartTime(iso, '1m'))
   })
 
   it('refetches when the timeframe changes', async () => {

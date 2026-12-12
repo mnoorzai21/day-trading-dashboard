@@ -78,7 +78,13 @@ export function ChartPanel({ symbols, symbol, onSymbolChange }: ChartPanelProps)
           )}
         </ul>
       </div>
-      <PriceChart bars={bars} levels={levels} indicators={indicators} />
+      <PriceChart
+        bars={bars}
+        timeframe={timeframe}
+        viewKey={`${symbol}:${timeframe}`}
+        levels={levels}
+        indicators={indicators}
+      />
       {state.status === 'loading' && <p className="chart-message">Loading…</p>}
       {state.status === 'error' && (
         <p className="chart-message" role="alert">

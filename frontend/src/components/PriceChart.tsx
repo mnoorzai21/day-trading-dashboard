@@ -15,8 +15,8 @@ import {
   type ISeriesApi,
   type LineSeriesPartialOptions,
 } from 'lightweight-charts'
-import type { Bar } from '../api/bars'
-import { DOWN_COLOR, UP_COLOR, toCandles, toTime, toVolume } from '../lib/candles'
+import type { Bar, Timeframe } from '../api/bars'
+import { DOWN_COLOR, UP_COLOR, toCandles, toVolume } from '../lib/candles'
 import {
   BORDER,
   EMA20_COLOR,
@@ -33,7 +33,7 @@ import {
   SMA200_COLOR,
   VWAP_COLOR,
 } from '../lib/chartTheme'
-import { formatCrosshair, formatTick } from '../lib/chartTime'
+import { formatCrosshair, formatTick, lastPerTime, toChartTime } from '../lib/chartTime'
 import type { ChartIndicators, LinePoint } from '../lib/indicators'
 import type { Levels } from '../lib/levels'
 
@@ -58,6 +58,8 @@ interface ChartHandles {
 
 interface PriceChartProps {
   bars: Bar[]
+  timeframe: Timeframe
+  viewKey: string // changes when the symbol or timeframe changes; the chart re-zooms then
   levels: Levels
   indicators: ChartIndicators
 }
@@ -73,14 +75,15 @@ function quietLine(color: string): LineSeriesPartialOptions {
   }
 }
 
-function toLine(points: LinePoint[]) {
-  return points.map((p) => ({ time: toTime(p.start), value: p.value }))
-}
-
-export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
+export function PriceChart({ bars, timeframe, viewKey, levels, indicators }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const handlesRef = useRef<ChartHandles | null>(null)
   const priceLinesRef = useRef<IPriceLine[]>([])
+  const zoomedKeyRef = useRef<string | null>(null)
+
+  const time = (iso: string) => toChartTime(iso, timeframe)
+  const toLine = (points: LinePoint[]) =>
+    lastPerTime(points.map((p) => ({ time: time(p.start), value: p.value })))
 
   // Create the chart once, and remove it when the component goes away.
   useEffect(() => {
@@ -145,26 +148,19 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
     return () => {
       handlesRef.current = null
       priceLinesRef.current = []
+      zoomedKeyRef.current = null
       chart.remove()
     }
   }, [])
 
-  // Replace the candles and volume whenever new bars arrive, and zoom to the recent bars.
+  // Replace the candles and volume whenever new bars arrive.
   useEffect(() => {
     const handles = handlesRef.current
     if (!handles) return
-    handles.candles.setData(toCandles(bars))
-    handles.volume.setData(toVolume(bars))
-    const timeScale = handles.chart.timeScale()
-    if (bars.length > VISIBLE_BARS) {
-      timeScale.setVisibleLogicalRange({
-        from: bars.length - VISIBLE_BARS,
-        to: bars.length + RIGHT_PADDING,
-      })
-    } else {
-      timeScale.fitContent()
-    }
-  }, [bars])
+    handles.candles.setData(lastPerTime(toCandles(bars, time)))
+    handles.volume.setData(lastPerTime(toVolume(bars, time)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `time` only depends on timeframe
+  }, [bars, timeframe])
 
   // Moving averages and MACD.
   useEffect(() => {
@@ -176,13 +172,16 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
     handles.macd.setData(toLine(indicators.macd))
     handles.signal.setData(toLine(indicators.signal))
     handles.histogram.setData(
-      indicators.histogram.map((p) => ({
-        time: toTime(p.start),
-        value: p.value,
-        color: p.value >= 0 ? MACD_UP : MACD_DOWN,
-      })),
+      lastPerTime(
+        indicators.histogram.map((p) => ({
+          time: time(p.start),
+          value: p.value,
+          color: p.value >= 0 ? MACD_UP : MACD_DOWN,
+        })),
+      ),
     )
-  }, [indicators])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `time` only depends on timeframe
+  }, [indicators, timeframe])
 
   // Redraw VWAP and the key levels whenever they change.
   useEffect(() => {
@@ -209,14 +208,31 @@ export function PriceChart({ bars, levels, indicators }: PriceChartProps) {
     addLine(previousDay?.high, 'PD High', PREVIOUS_DAY_COLOR, LineStyle.Solid)
     addLine(previousDay?.low, 'PD Low', PREVIOUS_DAY_COLOR, LineStyle.Solid)
     addLine(previousDay?.close, 'PD Close', PREVIOUS_DAY_COLOR, LineStyle.Dotted)
-    addLine(overnight?.high, 'ON High', OVERNIGHT_COLOR, LineStyle.Dotted)
     addLine(overnight?.low, 'ON Low', OVERNIGHT_COLOR, LineStyle.Dotted)
     addLine(preMarket?.high, 'PM High', MUTED, LineStyle.Dashed)
     addLine(preMarket?.low, 'PM Low', MUTED, LineStyle.Dashed)
     addLine(openingRange?.high, 'OR High', OPENING_RANGE_COLOR, LineStyle.LargeDashed)
     addLine(openingRange?.low, 'OR Low', OPENING_RANGE_COLOR, LineStyle.LargeDashed)
     priceLinesRef.current = lines
-  }, [levels])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `time` only depends on timeframe
+  }, [levels, timeframe])
+
+  // Zoom LAST, after every series has its data, and only once per symbol + timeframe,
+  // so later updates never reset what the user is looking at.
+  useEffect(() => {
+    const handles = handlesRef.current
+    if (!handles || bars.length === 0 || zoomedKeyRef.current === viewKey) return
+    zoomedKeyRef.current = viewKey
+    const timeScale = handles.chart.timeScale()
+    if (bars.length > VISIBLE_BARS) {
+      timeScale.setVisibleLogicalRange({
+        from: bars.length - VISIBLE_BARS,
+        to: bars.length + RIGHT_PADDING,
+      })
+    } else {
+      timeScale.fitContent()
+    }
+  }, [bars, viewKey])
 
   return <div ref={containerRef} className="price-chart" data-testid="price-chart" />
 }
