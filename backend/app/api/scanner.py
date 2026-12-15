@@ -1,12 +1,14 @@
-"""Scanner results for the dashboard."""
+"""Scanner results and presets for the dashboard."""
 
 from dataclasses import asdict
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
+from app.scanner.presets import FIVE_PILLARS
 from app.scanner.service import ScannerService, ScannerStatus
 
 router = APIRouter(tags=["scanner"])
@@ -22,18 +24,48 @@ class ScannerRowOut(BaseModel):
 
 class ScannerResponse(BaseModel):
     status: ScannerStatus
+    preset: str
     updated_at: datetime | None
     scanned: int
     rows: list[ScannerRowOut]
 
 
-@router.get("/api/scanner", response_model=ScannerResponse)
-def get_scanner(request: Request) -> ScannerResponse:
-    """The latest sweep's matches, biggest gainers first."""
+class PresetOut(BaseModel):
+    id: str
+    name: str
+    description: str
+
+
+def _scanner(request: Request) -> ScannerService:
     scanner: ScannerService = request.app.state.scanner
+    return scanner
+
+
+@router.get("/api/scanner/presets", response_model=list[PresetOut])
+def get_presets(request: Request) -> list[PresetOut]:
+    """The presets the scanner runs, in display order."""
+    return [
+        PresetOut(id=p.id, name=p.name, description=p.description)
+        for p in _scanner(request).presets
+    ]
+
+
+@router.get("/api/scanner", response_model=ScannerResponse)
+def get_scanner(
+    request: Request,
+    preset: Annotated[str, Query(
+        description="Preset id, e.g. five-pillars")] = FIVE_PILLARS.id,
+) -> ScannerResponse:
+    """One preset's matches from the latest sweep, biggest gainers first."""
+    scanner = _scanner(request)
+    if not scanner.has_preset(preset):
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            detail=f"Unknown preset: {preset}")
     return ScannerResponse(
         status=scanner.status,
+        preset=preset,
         updated_at=scanner.updated_at,
         scanned=scanner.scanned,
-        rows=[ScannerRowOut(**asdict(row)) for row in scanner.rows],
+        rows=[ScannerRowOut(**asdict(row))
+              for row in scanner.results.get(preset, [])],
     )

@@ -9,7 +9,8 @@ from typing import Literal, Protocol
 
 from app.brokers.base import BrokerAdapter
 from app.brokers.models import Quote
-from app.scanner.engine import DEFAULT_CRITERIA, Criteria, ScanRow, scan
+from app.scanner.engine import ScanRow, scan
+from app.scanner.presets import PRESETS, Preset
 from app.storage.tickers import TickerStore
 
 logger = logging.getLogger(__name__)
@@ -24,39 +25,43 @@ class QuoteSource(Protocol):
 
 
 class ScannerService:
-    """Sweeps the whole ticker universe every `interval` seconds and keeps the latest matches."""
+    """Sweeps the ticker universe every `interval` seconds and keeps each preset's matches."""
 
     def __init__(
         self,
         broker_factory: Callable[[], BrokerAdapter],
         store: TickerStore | None = None,
-        criteria: Criteria = DEFAULT_CRITERIA,
+        presets: Sequence[Preset] = PRESETS,
         interval: float = 30.0,
         batch_size: int = 500,
     ) -> None:
         self._broker_factory = broker_factory
         self._store = store or TickerStore()
-        self._criteria = criteria
         self._interval = interval
         self._batch_size = batch_size
         self._task: asyncio.Task[None] | None = None
 
+        self.presets = tuple(presets)
         self.status: ScannerStatus = "idle"
-        self.rows: list[ScanRow] = []
+        self.results: dict[str, list[ScanRow]] = {}
         self.scanned = 0
         self.updated_at: datetime | None = None
 
-    async def sweep(self, source: QuoteSource) -> list[ScanRow]:
-        """Quote every stored ticker in batches, then keep the ones that match."""
+    def has_preset(self, preset_id: str) -> bool:
+        return any(preset.id == preset_id for preset in self.presets)
+
+    async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
+        """Quote every stored ticker once, then filter the quotes with each preset."""
         symbols = self._store.symbols()
         quotes: list[Quote] = []
         for start in range(0, len(symbols), self._batch_size):
             batch = await source.get_quotes(symbols[start: start + self._batch_size])
             quotes.extend(batch.values())
-        self.rows = scan(quotes, self._criteria)
+        self.results = {preset.id: scan(quotes, preset.criteria)
+                        for preset in self.presets}
         self.scanned = len(quotes)
         self.updated_at = datetime.now(UTC)
-        return self.rows
+        return self.results
 
     def start(self) -> None:
         if self._task is None or self._task.done():

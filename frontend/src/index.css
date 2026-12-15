@@ -608,3 +608,20 @@ body {
 .scanner-up {
   color: var(--up, #22c55e);
 }
+
+.scanner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.scanner-toolbar select {
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+}
