@@ -558,3 +558,53 @@ body {
   min-height: 0;
   max-height: none;
 }
+
+/* ---------- Scanner ---------- */
+.scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scanner-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.scanner-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scanner-table th {
+  padding: 4px 6px;
+  text-align: right;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.scanner-table td {
+  padding: 4px 6px;
+  text-align: right;
+  border-top: 1px solid var(--panel-border);
+  color: inherit;
+}
+
+.scanner-table th:first-child,
+.scanner-table td:first-child {
+  text-align: left;
+}
+
+.scanner-symbol {
+  font-weight: 600;
+}
+
+.scanner-up {
+  color: var(--up, #22c55e);
+}

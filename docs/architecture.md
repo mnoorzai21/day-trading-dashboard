@@ -202,3 +202,22 @@ Findings from live tests (Dec 10, 2026):
   the old list is kept.
 - **Scope:** price, gain and relative volume change every second, so the scanner engine filters
   on those against live quotes. The universe only answers "which stocks exist?"
+
+  ## Scanner
+
+- **Sweep:** a background `ScannerService` quotes the whole ticker universe every 30 seconds in
+  batches of 500 symbols (about 12 Schwab requests). Every call goes through the shared rate
+  limiter, so the scanner can't starve the charts or the live feed.
+- **Engine:** `scan(quotes, criteria)` is a pure function. `Criteria` fields set to `None` don't
+  filter, so every preset is data rather than code. Matches are sorted biggest gain first.
+- **Default preset:** price $1–$20, up at least 20%, RVol at least 5×. Float and catalyst are
+  checked in Phase 5.
+- **Scanner RVol:** today's volume ÷ the 10-day average daily volume from Schwab's quote
+  response. It is a full-day ratio, so it runs low early in the session. The watchlist's
+  time-of-day RVol needs stored history per symbol, which the scanner doesn't have for
+  5,900 stocks.
+- **API:** `GET /api/scanner` returns the latest sweep. The panel polls it every 5 seconds
+  (REST, because the data changes only every 30 seconds) and checks the response shape before
+  using it, so a bad response shows "offline" instead of crashing the dashboard.
+- **Failure handling:** if a sweep fails, the status turns `error`, the reason is logged and
+  the scanner retries after 30 seconds. The last good results stay on screen.

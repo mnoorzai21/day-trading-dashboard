@@ -76,6 +76,8 @@ def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
         if not data:
             continue  # skips the "errors" entry and symbols without quote data
         quote_time = data.get("quoteTime")
+        fundamental = entry.get("fundamental") or {}
+        average = fundamental.get("avg10DaysVolume")
         quote = Quote(
             symbol=symbol,
             bid=_decimal(data.get("bidPrice")),
@@ -83,6 +85,7 @@ def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
             last=_decimal(data.get("lastPrice")),
             previous_close=_decimal(data.get("closePrice")),
             volume=int(data.get("totalVolume") or 0),
+            average_volume=int(average) if average else None,
             timestamp=_from_millis(quote_time) if quote_time else now,
         )
         quotes[quote.symbol] = quote
