@@ -258,3 +258,17 @@ Findings from live tests (Dec 10, 2026):
   floats are kept.
 - **Key safety:** Massive takes the API key in the URL, so request errors are re-raised with only
   the status code (`from None`); the URL with the key never reaches the terminal or a log.
+
+## Company country
+
+- **Source:** SEC EDGAR, free and keyless. Every US-listed company, foreign ones included, files
+  with the SEC. SEC's ticker list maps a symbol to its CIK; the company's record holds its
+  business address (the mailing address is the fallback). Requests send `SEC_USER_AGENT`, as
+  the SEC asks, and pause 0.2 s apart (the SEC allows 10 per second).
+- **Two address formats:** older records keep the place in `stateOrCountry` /
+  `stateOrCountryDescription`, newer ones in `countryCode` / `country`. Both are read. Two-letter
+  codes are US states; EDGAR's foreign codes contain a digit (`F4` = China). Common countries get
+  an ISO badge (`CN`, `HK`, `IL`...); others show their name only.
+- **Storage:** the `companies` table (migration 0005), one row per symbol, looked up once. An
+  unknown country is retried after 7 days. `python -m app.universe.countries NIO TEVA` looks
+  symbols up again by hand.

@@ -174,6 +174,12 @@ The 5 Pillars need each stock's float. Download it (about once a day; needs `MAS
 
     python -m app.universe.floats
 
+### Company country
+
+The scanner shows each stock's headquarters country from SEC EDGAR (needs `SEC_USER_AGENT` in `.env`: your name and email, as the SEC asks). To look up symbols by hand, from the `backend` folder:
+
+    python -m app.universe.countries NIO TEVA
+
 ## Credits
 
 - Market data: [Charles Schwab Trader API](https://developer.schwab.com/)
