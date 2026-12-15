@@ -189,3 +189,16 @@ Findings from live tests (Dec 10, 2026):
   prop, so App still owns all the data and the layout stays easy to test.
 - **Sizing:** panels fill their slot (`height: 100%`, `min-height: 0`) and scroll inside when
   their content is taller, so the page itself never scrolls.
+
+  ## Ticker universe
+
+- **Source:** the free Nasdaq Trader symbol directory, `nasdaqlisted.txt` and `otherlisted.txt`,
+  which together list every US-listed security and are refreshed each business day.
+- **Filter:** only common stock is kept. ETFs, test issues, warrants, units, rights, preferreds
+  and symbols with special characters (`BRK.A`, `ABC$A`) are dropped. About 5,900 stocks remain.
+- **Storage:** the `tickers` table (migration 0003). Each refresh replaces the whole list in one
+  transaction, so readers never see a half-written table.
+- **Safety check:** a download that parses to fewer than 2,000 stocks is treated as broken, and
+  the old list is kept.
+- **Scope:** price, gain and relative volume change every second, so the scanner engine filters
+  on those against live quotes. The universe only answers "which stocks exist?"
