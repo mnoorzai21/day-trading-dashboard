@@ -103,7 +103,8 @@ describe('Scanner', () => {
     render(<Scanner />)
 
     expect(await screen.findByText('+2.73%')).toBeInTheDocument()
-    expect(screen.getByText('—')).toBeInTheDocument()
+    const ucarCells = screen.getByText('UCAR').closest('tr')?.querySelectorAll('td')
+    expect(ucarCells?.[5]).toHaveTextContent('—') // the 5m column: no history yet
   })
 
   it('shows the float, or a flagged "?" when it is unknown', async () => {
@@ -118,5 +119,20 @@ describe('Scanner', () => {
 
     expect(await screen.findByText('6.9M')).toBeInTheDocument()
     expect(screen.getByText('?')).toHaveAttribute('title', 'Float unknown: check it yourself')
+  })
+
+  it('shows the country with its code badge, or a dash before it is known', async () => {
+    serve({
+      ...RUNNING,
+      rows: [
+        { ...RUNNING.rows[0], country_code: 'CN', country: 'China' },
+        { ...RUNNING.rows[1], country_code: null, country: null },
+      ],
+    })
+    render(<Scanner />)
+
+    expect(await screen.findByText('CN')).toHaveClass('country-code')
+    expect(screen.getByText('China')).toBeInTheDocument()
+    expect(screen.getByText('UCAR').closest('tr')).toHaveTextContent('—')
   })
 })

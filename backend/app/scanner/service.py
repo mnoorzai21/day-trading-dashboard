@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -13,6 +13,7 @@ from app.brokers.base import BrokerAdapter
 from app.brokers.models import Quote
 from app.scanner.engine import ScanRow, scan
 from app.scanner.presets import PRESETS, Preset
+from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatStore
 from app.storage.tickers import TickerStore
 
@@ -33,6 +34,12 @@ class QuoteSource(Protocol):
     async def get_quotes(self, symbols: Sequence[str]) -> dict[str, Quote]: ...
 
 
+class CountryLookup(Protocol):
+    """Looks up and saves the country of new symbols (blocking). CountryResolver, or a fake."""
+
+    def resolve(self, symbols: Iterable[str], limit: int = 10) -> int: ...
+
+
 class ScannerService:
     """Sweeps the ticker universe every `interval` seconds and keeps each preset's matches."""
 
@@ -41,6 +48,8 @@ class ScannerService:
         broker_factory: Callable[[], BrokerAdapter],
         store: TickerStore | None = None,
         float_store: FloatStore | None = None,
+        company_store: CompanyStore | None = None,
+        country_lookup: CountryLookup | None = None,
         presets: Sequence[Preset] = PRESETS,
         interval: float = 30.0,
         batch_size: int = 500,
@@ -49,6 +58,9 @@ class ScannerService:
         self._broker_factory = broker_factory
         self._store = store or TickerStore()
         self._floats = float_store or FloatStore()
+        self._companies = company_store or CompanyStore()
+        # None: show stored countries, look up nothing
+        self._country_lookup = country_lookup
         self._interval = interval
         self._batch_size = batch_size
         self._clock = clock
@@ -60,6 +72,7 @@ class ScannerService:
         self.presets = tuple(presets)
         self.status: ScannerStatus = "idle"
         self.results: dict[str, list[ScanRow]] = {}
+        self.companies: dict[str, Company] = {}
         self.scanned = 0
         self.updated_at: datetime | None = None
 
@@ -74,7 +87,7 @@ class ScannerService:
         return {}
 
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
-        """Quote every stored ticker once, then filter the quotes with each preset."""
+        """Quote every stored ticker once, filter the quotes with each preset, add countries."""
         symbols = self._store.symbols()
         quotes: list[Quote] = []
         for start in range(0, len(symbols), self._batch_size):
@@ -91,7 +104,23 @@ class ScannerService:
             (now, {q.symbol: q.last for q in quotes if q.last is not None}))
         self.scanned = len(quotes)
         self.updated_at = now
+        await self._update_countries()
         return self.results
+
+    async def _update_countries(self) -> None:
+        """Look up new matches' countries in a thread (it waits on the SEC), then reload them.
+
+        A failed lookup never stops the scan; those symbols are tried again on the next sweep.
+        """
+        if self._country_lookup is not None:
+            matched = dict.fromkeys(
+                row.symbol for rows in self.results.values() for row in rows)
+            try:
+                await asyncio.to_thread(self._country_lookup.resolve, list(matched))
+            except Exception:
+                logger.warning(
+                    "Country lookup failed; retrying next sweep", exc_info=True)
+        self.companies = self._companies.all()
 
     def start(self) -> None:
         if self._task is None or self._task.done():

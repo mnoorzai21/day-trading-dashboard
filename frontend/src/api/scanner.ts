@@ -11,6 +11,8 @@ export interface ScannerRow {
   spread_pct?: string | null
   change_5m_pct?: string | null // how much it moved in the last 5 minutes
   float_shares?: number | null // null = unknown (shown as "?")
+  country_code?: string | null // e.g. "CN"; null when there's no standard code
+  country?: string | null // e.g. "China"; null until looked up
 }
 
 export interface ScannerSnapshot {

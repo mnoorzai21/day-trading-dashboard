@@ -655,3 +655,20 @@ body {
   color: var(--warn, #f5a524);
   cursor: help;
 }
+
+.scanner-country {
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Two-letter country code badge, e.g. CN. Same look on Windows and Mac (no flag emoji). */
+.country-code {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+}

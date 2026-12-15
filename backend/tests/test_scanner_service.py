@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,6 +12,7 @@ from app.api.scanner import router
 from app.brokers.models import Quote
 from app.scanner.engine import ScanRow
 from app.scanner.service import ScannerService
+from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatRecord, FloatStore
 from app.storage.migrate import migrate
 from app.storage.tickers import TickerStore
@@ -73,7 +74,11 @@ def db_file(tmp_path: Path) -> Path:
 def _service(db_file: Path, **options: Any) -> ScannerService:
     """A scanner on the test database (never the real one)."""
     return ScannerService(
-        _no_broker, store=TickerStore(db_file), float_store=FloatStore(db_file), **options
+        _no_broker,
+        store=TickerStore(db_file),
+        float_store=FloatStore(db_file),
+        company_store=CompanyStore(db_file),
+        **options,
     )
 
 
@@ -160,3 +165,55 @@ def test_api_lists_the_presets(db_file: Path) -> None:
     presets = _client(_service(db_file)).get("/api/scanner/presets").json()
     assert [p["id"] for p in presets] == [
         "five-pillars", "early-movers", "gappers"]
+
+
+class FakeCountries:
+    """Saves every asked symbol as Chinese, or fails like an unreachable SEC."""
+
+    def __init__(self, store: CompanyStore, fail: bool = False) -> None:
+        self.store = store
+        self.fail = fail
+        self.asked: list[list[str]] = []
+
+    def resolve(self, symbols: Iterable[str], limit: int = 10) -> int:
+        asked = list(symbols)
+        self.asked.append(asked)
+        if self.fail:
+            raise RuntimeError("SEC request failed: URLError")
+        for symbol in asked:
+            self.store.save(Company(symbol, None, "CN", "China"))
+        return len(asked)
+
+
+@pytest.mark.asyncio
+async def test_sweep_looks_up_the_country_of_new_matches(db_file: Path) -> None:
+    lookup = FakeCountries(CompanyStore(db_file))
+    service = _service(db_file, clock=lambda: NOW, country_lookup=lookup)
+
+    await service.sweep(FakeQuotes({"EEE": _quote("EEE", "3.00", "2.00", 9_000_000)}))
+
+    assert lookup.asked == [["EEE"]]  # in two presets, asked once
+    assert service.companies["EEE"].country == "China"
+
+
+@pytest.mark.asyncio
+async def test_a_failed_country_lookup_does_not_stop_the_scan(db_file: Path) -> None:
+    service = _service(
+        db_file, clock=lambda: NOW, country_lookup=FakeCountries(CompanyStore(db_file), fail=True)
+    )
+
+    results = await service.sweep(FakeQuotes({"EEE": _quote("EEE", "3.00", "2.00", 9_000_000)}))
+
+    assert [row.symbol for row in results["five-pillars"]] == ["EEE"]
+    assert service.companies == {}
+
+
+def test_api_rows_carry_the_country(db_file: Path) -> None:
+    service = _service(db_file)
+    service.status = "running"
+    service.results = {"five-pillars": [_row("AAA", "30.00")]}
+    service.companies = {"AAA": Company("AAA", None, "CN", "China")}
+
+    row = _client(service).get("/api/scanner").json()["rows"][0]
+
+    assert (row["country_code"], row["country"]) == ("CN", "China")

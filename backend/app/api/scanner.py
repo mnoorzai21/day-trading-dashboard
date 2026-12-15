@@ -23,6 +23,8 @@ class ScannerRowOut(BaseModel):
     spread_pct: Decimal | None = None
     change_5m_pct: Decimal | None = None
     float_shares: int | None = None
+    country_code: str | None = None  # e.g. "CN"
+    country: str | None = None  # e.g. "China"; None until looked up
 
 
 class ScannerResponse(BaseModel):
@@ -59,16 +61,25 @@ def get_scanner(
     preset: Annotated[str, Query(
         description="Preset id, e.g. five-pillars")] = FIVE_PILLARS.id,
 ) -> ScannerResponse:
-    """One preset's matches from the latest sweep, biggest gainers first."""
+    """One preset's matches from the latest sweep, biggest gainers first, with countries."""
     scanner = _scanner(request)
     if not scanner.has_preset(preset):
         raise HTTPException(status.HTTP_404_NOT_FOUND,
                             detail=f"Unknown preset: {preset}")
+    rows = []
+    for row in scanner.results.get(preset, []):
+        company = scanner.companies.get(row.symbol)
+        rows.append(
+            ScannerRowOut(
+                **asdict(row),
+                country_code=company.country_code if company else None,
+                country=company.country if company else None,
+            )
+        )
     return ScannerResponse(
         status=scanner.status,
         preset=preset,
         updated_at=scanner.updated_at,
         scanned=scanner.scanned,
-        rows=[ScannerRowOut(**asdict(row))
-              for row in scanner.results.get(preset, [])],
+        rows=rows,
     )

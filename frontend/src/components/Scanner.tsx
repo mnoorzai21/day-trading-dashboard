@@ -99,6 +99,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
               <th>RVol</th>
               <th title="Change over the last 5 minutes">5m</th>
               <th>Float</th>
+              <th>Country</th>
             </tr>
           </thead>
           <tbody>
@@ -125,6 +126,16 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
                     <span className="scanner-unknown" title="Float unknown: check it yourself">
                       ?
                     </span>
+                  )}
+                </td>
+                <td className="scanner-country">
+                  {row.country ? (
+                    <>
+                      {row.country_code && <span className="country-code">{row.country_code}</span>}
+                      {row.country}
+                    </>
+                  ) : (
+                    '—'
                   )}
                 </td>
               </tr>
