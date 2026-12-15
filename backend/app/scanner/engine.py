@@ -1,6 +1,6 @@
 """Which stocks match a set of criteria right now. Pure functions: no network, no database."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -18,10 +18,13 @@ class Criteria:
     min_change_pct: Decimal | None = None
     min_volume: int | None = None
     min_rvol: Decimal | None = None
+    max_spread_pct: Decimal | None = None  # (ask - bid) / midpoint, in percent
+    # price change over the last 5 minutes
+    min_change_5m_pct: Decimal | None = None
 
 
 # Small-cap momentum: price $1-$20, up 20%+, RVol above 5x.
-# Float and catalyst are checked in Phase 5.
+# Float and catalyst are added with the news source.
 DEFAULT_CRITERIA = Criteria(
     min_price=Decimal(1),
     max_price=Decimal(20),
@@ -37,35 +40,74 @@ class ScanRow:
     change_pct: Decimal
     volume: int
     rvol: Decimal | None  # today's volume / 10-day average; None if no average
+    spread_pct: Decimal | None = None  # None without a valid bid and ask
+    change_5m_pct: Decimal | None = None  # None until 5 minutes of history exist
 
 
-def to_row(quote: Quote) -> ScanRow | None:
+def _pct(part: Decimal, whole: Decimal) -> Decimal:
+    return (part / whole * 100).quantize(_CENT)
+
+
+def spread_pct(quote: Quote) -> Decimal | None:
+    """The bid-ask spread as a percent of the midpoint, or None without a valid bid and ask."""
+    if quote.bid is None or quote.ask is None or quote.bid <= 0 or quote.ask < quote.bid:
+        return None
+    midpoint = (quote.bid + quote.ask) / 2
+    return _pct(quote.ask - quote.bid, midpoint)
+
+
+def to_row(quote: Quote, price_5m_ago: Decimal | None = None) -> ScanRow | None:
     """A scanner row, or None if the quote can't give a % change (no last or previous close)."""
     if quote.last is None or not quote.previous_close:
         return None
-    change = (quote.last - quote.previous_close) / quote.previous_close * 100
     rvol = None
     if quote.average_volume:
         rvol = (Decimal(quote.volume) /
                 Decimal(quote.average_volume)).quantize(_CENT)
-    return ScanRow(quote.symbol, quote.last, change.quantize(_CENT), quote.volume, rvol)
+    change_5m = None
+    if price_5m_ago:
+        change_5m = _pct(quote.last - price_5m_ago, price_5m_ago)
+    return ScanRow(
+        symbol=quote.symbol,
+        last=quote.last,
+        change_pct=_pct(quote.last - quote.previous_close,
+                        quote.previous_close),
+        volume=quote.volume,
+        rvol=rvol,
+        spread_pct=spread_pct(quote),
+        change_5m_pct=change_5m,
+    )
+
+
+def _at_least(value: Decimal | int | None, minimum: Decimal | int | None) -> bool:
+    return minimum is None or (value is not None and value >= minimum)
+
+
+def _at_most(value: Decimal | int | None, maximum: Decimal | int | None) -> bool:
+    return maximum is None or (value is not None and value <= maximum)
 
 
 def matches(row: ScanRow, criteria: Criteria) -> bool:
     c = criteria
     checks = (
-        c.min_price is None or row.last >= c.min_price,
-        c.max_price is None or row.last <= c.max_price,
-        c.min_change_pct is None or row.change_pct >= c.min_change_pct,
-        c.min_volume is None or row.volume >= c.min_volume,
-        c.min_rvol is None or (
-            row.rvol is not None and row.rvol >= c.min_rvol),
+        _at_least(row.last, c.min_price),
+        _at_most(row.last, c.max_price),
+        _at_least(row.change_pct, c.min_change_pct),
+        _at_least(row.volume, c.min_volume),
+        _at_least(row.rvol, c.min_rvol),
+        _at_most(row.spread_pct, c.max_spread_pct),
+        _at_least(row.change_5m_pct, c.min_change_5m_pct),
     )
     return all(checks)
 
 
-def scan(quotes: Iterable[Quote], criteria: Criteria) -> list[ScanRow]:
-    """Rows that match, biggest gainers first."""
-    rows = (to_row(quote) for quote in quotes)
+def scan(
+    quotes: Iterable[Quote],
+    criteria: Criteria,
+    prices_5m_ago: Mapping[str, Decimal] | None = None,
+) -> list[ScanRow]:
+    """Rows that match, biggest gainers first. `prices_5m_ago` maps symbol -> earlier last price."""
+    past = prices_5m_ago or {}
+    rows = (to_row(quote, past.get(quote.symbol)) for quote in quotes)
     hits = [row for row in rows if row is not None and matches(row, criteria)]
     return sorted(hits, key=lambda row: row.change_pct, reverse=True)

@@ -8,6 +8,8 @@ export interface ScannerRow {
   change_pct: string
   volume: number
   rvol: string | null
+  spread_pct?: string | null
+  change_5m_pct?: string | null // how much it moved in the last 5 minutes
 }
 
 export interface ScannerSnapshot {

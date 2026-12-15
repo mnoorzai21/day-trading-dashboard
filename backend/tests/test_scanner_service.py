@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import NoReturn
@@ -19,9 +19,18 @@ from app.universe.symbols import Ticker
 NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
 
 
-def _quote(symbol: str, last: str, previous_close: str, volume: int) -> Quote:
+def _quote(
+    symbol: str,
+    last: str,
+    previous_close: str,
+    volume: int,
+    bid: str | None = None,
+    ask: str | None = None,
+) -> Quote:
     return Quote(
         symbol=symbol,
+        bid=Decimal(bid) if bid else None,
+        ask=Decimal(ask) if ask else None,
         last=Decimal(last),
         previous_close=Decimal(previous_close),
         volume=volume,
@@ -74,15 +83,40 @@ async def test_sweep_quotes_once_and_filters_every_preset(store: TickerStore) ->
         "CCC": _quote("CCC", "5.50", "5.00", 6_000_000),  # +10%
         "EEE": _quote("EEE", "3.00", "2.00", 9_000_000),  # +50%, RVol 9
     })
-    service = ScannerService(_no_broker, store=store, batch_size=2)
+    service = ScannerService(_no_broker, store=store,
+                             batch_size=2, clock=lambda: NOW)
 
     results = await service.sweep(source)
 
     assert source.calls == [["AAA", "BBB"], ["CCC", "DDD"], ["EEE"]]
     assert [row.symbol for row in results["five-pillars"]] == ["EEE", "AAA"]
-    assert [row.symbol for row in results["movers-10"]] == ["EEE", "AAA", "CCC"]
+    assert results["early-movers"] == []  # no 5-minute history yet
     assert service.scanned == 3
-    assert service.updated_at is not None
+    assert service.updated_at == NOW
+
+
+@pytest.mark.asyncio
+async def test_early_movers_need_a_fast_tradable_move(store: TickerStore) -> None:
+    times = iter([NOW, NOW + timedelta(minutes=5)])
+    service = ScannerService(_no_broker, store=store,
+                             clock=lambda: next(times))
+    await service.sweep(FakeQuotes({
+        "AAA": _quote("AAA", "5.50", "5.00", 6_000_000, "5.49", "5.51"),
+        "BBB": _quote("BBB", "5.60", "5.00", 6_000_000, "5.59", "5.61"),
+        "CCC": _quote("CCC", "5.50", "5.00", 6_000_000, "5.30", "5.70"),
+    }))
+
+    results = await service.sweep(FakeQuotes({
+        # +2.7% in 5 min
+        "AAA": _quote("AAA", "5.65", "5.00", 7_000_000, "5.64", "5.66"),
+        # only +0.4%
+        "BBB": _quote("BBB", "5.62", "5.00", 7_000_000, "5.61", "5.63"),
+        # fast, but 6.9% spread
+        "CCC": _quote("CCC", "5.80", "5.00", 7_000_000, "5.60", "6.00"),
+    }))
+
+    assert [row.symbol for row in results["early-movers"]] == ["AAA"]
+    assert results["early-movers"][0].change_5m_pct == Decimal("2.73")
 
 
 def test_api_returns_the_chosen_presets_matches(store: TickerStore) -> None:
@@ -91,7 +125,7 @@ def test_api_returns_the_chosen_presets_matches(store: TickerStore) -> None:
     service.scanned = 5856
     service.results = {
         "five-pillars": [_row("AAA", "30.00")],
-        "movers-10": [_row("AAA", "30.00"), _row("CCC", "10.00")],
+        "early-movers": [_row("AAA", "30.00"), _row("CCC", "10.00")],
     }
     client = _client(service)
 
@@ -100,8 +134,9 @@ def test_api_returns_the_chosen_presets_matches(store: TickerStore) -> None:
     assert default["scanned"] == 5856
     assert [row["symbol"] for row in default["rows"]] == ["AAA"]
 
-    movers = client.get("/api/scanner", params={"preset": "movers-10"}).json()
-    assert [row["symbol"] for row in movers["rows"]] == ["AAA", "CCC"]
+    early = client.get(
+        "/api/scanner", params={"preset": "early-movers"}).json()
+    assert [row["symbol"] for row in early["rows"]] == ["AAA", "CCC"]
 
 
 def test_api_rejects_an_unknown_preset(store: TickerStore) -> None:
@@ -115,4 +150,4 @@ def test_api_lists_the_presets(store: TickerStore) -> None:
     presets = _client(ScannerService(_no_broker, store=store)
                       ).get("/api/scanner/presets").json()
     assert [p["id"] for p in presets] == [
-        "five-pillars", "movers-10", "gappers"]
+        "five-pillars", "early-movers", "gappers"]

@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+from collections import deque
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Literal, Protocol
 
 from app.brokers.base import BrokerAdapter
@@ -16,6 +18,12 @@ from app.storage.tickers import TickerStore
 logger = logging.getLogger(__name__)
 
 ScannerStatus = Literal["idle", "running", "error"]
+
+MOMENTUM_WINDOW = timedelta(minutes=5)
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class QuoteSource(Protocol):
@@ -34,12 +42,17 @@ class ScannerService:
         presets: Sequence[Preset] = PRESETS,
         interval: float = 30.0,
         batch_size: int = 500,
+        clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         self._broker_factory = broker_factory
         self._store = store or TickerStore()
         self._interval = interval
         self._batch_size = batch_size
+        self._clock = clock
         self._task: asyncio.Task[None] | None = None
+        # Recent sweeps' last prices, oldest first: about 20 minutes at one sweep per 30 s
+        self._history: deque[tuple[datetime,
+                                   dict[str, Decimal]]] = deque(maxlen=40)
 
         self.presets = tuple(presets)
         self.status: ScannerStatus = "idle"
@@ -50,6 +63,13 @@ class ScannerService:
     def has_preset(self, preset_id: str) -> bool:
         return any(preset.id == preset_id for preset in self.presets)
 
+    def _prices_at(self, moment: datetime) -> dict[str, Decimal]:
+        """The newest sweep's prices from at or before `moment`; empty until that much history."""
+        for when, prices in reversed(self._history):
+            if when <= moment:
+                return prices
+        return {}
+
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
         """Quote every stored ticker once, then filter the quotes with each preset."""
         symbols = self._store.symbols()
@@ -57,10 +77,15 @@ class ScannerService:
         for start in range(0, len(symbols), self._batch_size):
             batch = await source.get_quotes(symbols[start: start + self._batch_size])
             quotes.extend(batch.values())
-        self.results = {preset.id: scan(quotes, preset.criteria)
-                        for preset in self.presets}
+
+        now = self._clock()
+        past = self._prices_at(now - MOMENTUM_WINDOW)
+        self.results = {preset.id: scan(
+            quotes, preset.criteria, past) for preset in self.presets}
+        self._history.append(
+            (now, {q.symbol: q.last for q in quotes if q.last is not None}))
         self.scanned = len(quotes)
-        self.updated_at = datetime.now(UTC)
+        self.updated_at = now
         return self.results
 
     def start(self) -> None:

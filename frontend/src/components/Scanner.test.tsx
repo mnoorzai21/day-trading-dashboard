@@ -91,4 +91,18 @@ describe('Scanner', () => {
     expect(screen.getByText('UCAR').closest('tr')).toHaveClass('selected')
     expect(screen.getByText('PPCB').closest('tr')).not.toHaveClass('selected')
   })
+
+  it('shows the 5-minute move, or a dash before there is history', async () => {
+    serve({
+      ...RUNNING,
+      rows: [
+        { ...RUNNING.rows[0], change_5m_pct: '2.73' },
+        { ...RUNNING.rows[1], change_5m_pct: null },
+      ],
+    })
+    render(<Scanner />)
+
+    expect(await screen.findByText('+2.73%')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
 })
