@@ -168,6 +168,12 @@ The scanner watches every US common stock. Refresh the list (about once a week, 
 
     python -m app.universe.refresh
 
+### Float data
+
+The 5 Pillars need each stock's float. Download it (about once a day; needs `MASSIVE_API_KEY` in `.env`) from the `backend` folder:
+
+    python -m app.universe.floats
+
 ## Credits
 
 - Market data: [Charles Schwab Trader API](https://developer.schwab.com/)

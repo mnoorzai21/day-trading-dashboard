@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     alpaca_api_key: SecretStr = SecretStr("")
     alpaca_api_secret: SecretStr = SecretStr("")
 
+    # Massive (formerly Polygon.io): float data
+    massive_api_key: SecretStr = SecretStr("")
+
     # App
     # Market sessions are always defined in New York time. Timestamps are stored in UTC.
     market_timezone: str = "America/New_York"
