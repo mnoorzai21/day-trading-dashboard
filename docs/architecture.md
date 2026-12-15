@@ -242,3 +242,15 @@ Findings from live tests (Dec 10, 2026):
   answering (only the part after the newest stored bar) and saves them. A symbol that was never
   backfilled still charts, and watchlist charts get their small gaps filled. If Schwab fails,
   the stored bars are returned and a warning is logged.
+
+## Float data
+
+- **Source:** Massive's (formerly Polygon.io) float endpoint, free Basic plan. Every listed
+  security comes in 5,000-row pages (about 7,000 rows, 2 calls), with a 13-second pause between
+  pages for the free plan's 5 calls per minute.
+- **Storage:** the `floats` table (migration 0004), separate from `tickers`, so each refreshes on
+  its own schedule. Each refresh replaces the whole set in one transaction.
+- **Safety check:** a download with fewer than 2,000 floats is treated as broken, and the old
+  floats are kept.
+- **Key safety:** Massive takes the API key in the URL, so request errors are re-raised with only
+  the status code (`from None`); the URL with the key never reaches the terminal or a log.
