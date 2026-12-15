@@ -162,6 +162,11 @@ It is resumable: later runs only fetch bars newer than the last one stored.
 After a backfill, the **Chart** panel shows candlesticks and volume for any watchlist symbol
 (1m or 1d), read from the local database via `GET /api/bars`.
 
+### Ticker universe
+
+The scanner watches every US common stock. Refresh the list (about once a week, or after IPOs you care about) from the `backend` folder:
+
+    python -m app.universe.refresh
 
 ## Credits
 
