@@ -175,3 +175,17 @@ Findings from live tests (Dec 10, 2026):
   second of trading (verified live, Dec 11). It shows buying vs. selling pressure, not every tick.
 - `TapeHub` (`app/live/tape.py`) keeps the last 200 prints per watchlist symbol;
   `/ws/tape/{symbol}` sends them as a snapshot, then each new trade.
+
+  ## Dashboard layout
+
+- **Resizable panels:** the dashboard uses `react-resizable-panels` (v4). Nested groups split the
+  screen into rows (workspace / news), columns (left / right) and the panels inside each column.
+  Every border between two panels can be dragged with the mouse, or focused and moved with the
+  arrow keys.
+- **Saved layout:** each group saves its sizes to `localStorage` (`dashboard:rows`,
+  `dashboard:columns`, `dashboard:left`, `dashboard:right`), so the layout comes back after a
+  reload. Clearing those keys restores the defaults.
+- **Slots:** `DashboardLayout` only decides where things go. `App` passes each panel in as a
+  prop, so App still owns all the data and the layout stays easy to test.
+- **Sizing:** panels fill their slot (`height: 100%`, `min-height: 0`) and scroll inside when
+  their content is taller, so the page itself never scrolls.
