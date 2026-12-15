@@ -270,12 +270,16 @@ class SchwabBroker(BrokerAdapter):
                 stream.add_nasdaq_book_handler(on_book)
                 stream.add_nyse_book_handler(on_book)
             book_symbol: str | None = None  # what THIS connection is subscribed to
+            extra_symbol: str | None = None  # a focused symbol that isn't on the watchlist
             try:
                 await stream.login()
                 await stream.level_one_equity_subs(keys, fields=STREAM_FIELDS)
                 while True:
                     if focus is not None and focus.symbol != book_symbol:
                         book_symbol = await self._switch_book(stream, book_symbol, focus.symbol)
+                        extra_symbol = await self._switch_extra(
+                            stream, extra_symbol, focus.symbol, keys
+                        )
                     await stream.handle_message()
                     failures = 0  # data is flowing, so the connection is healthy
                     while pending:
@@ -292,6 +296,23 @@ class SchwabBroker(BrokerAdapter):
             finally:
                 with suppress(*_CONNECTION_ERRORS):
                     await stream.logout()
+
+    @staticmethod
+    async def _switch_extra(
+        stream: Any, old: str | None, new: str | None, keys: Sequence[str]
+    ) -> str | None:
+        """Stream Level 1 for a focused symbol that isn't on the watchlist; drop the previous one.
+
+        Watchlist symbols are always subscribed, so they are never added or removed here.
+        """
+        wanted = new if new is not None and new not in keys else None
+        if wanted == old:
+            return old
+        if old is not None:
+            await stream.level_one_equity_unsubs([old])
+        if wanted is not None:
+            await stream.level_one_equity_add([wanted], fields=STREAM_FIELDS)
+        return wanted
 
     @staticmethod
     async def _switch_book(stream: Any, old: str | None, new: str | None) -> str | None:

@@ -53,6 +53,12 @@ class FakeBookStream:
     async def level_one_equity_subs(self, symbols, *, fields=None):
         self.calls.append(("L1", list(symbols)))
 
+    async def level_one_equity_add(self, symbols, *, fields=None):
+        self.calls.append(("L1 add", list(symbols)))
+
+    async def level_one_equity_unsubs(self, symbols):
+        self.calls.append(("L1 unsubs", list(symbols)))
+
     async def nasdaq_book_subs(self, symbols):
         self.calls.append(("NASDAQ subs", list(symbols)))
 
@@ -123,6 +129,8 @@ async def test_subscribes_to_both_books_for_the_focused_symbol():
         ("L1", ["AAPL"]),
         ("NASDAQ subs", ["TSLA"]),
         ("NYSE subs", ["TSLA"]),
+        # TSLA isn't on the watchlist, so its quotes are added too
+        ("L1 add", ["TSLA"]),
     ]
 
 
@@ -183,6 +191,7 @@ async def test_unsubscribes_when_the_focus_is_cleared():
 
     assert ("NASDAQ unsubs", ["TSLA"]) in stream.calls
     assert ("NYSE unsubs", ["TSLA"]) in stream.calls
+    assert ("L1 unsubs", ["TSLA"]) in stream.calls
 
 
 @pytest.mark.asyncio
@@ -230,3 +239,45 @@ async def test_quotes_only_stream_never_touches_books():
 
     assert "NASDAQ_BOOK" not in stream.handlers
     assert stream.calls == [("L1", ["AAPL"])]
+
+
+@pytest.mark.asyncio
+async def test_streams_level_one_for_a_focused_symbol_off_the_watchlist():
+    focus = BookFocus()
+    focus.set("PPCB")  # picked from the scanner; the watchlist is ["AAPL"]
+    stream = FakeBookStream(
+        [
+            ("NASDAQ_BOOK", book_entry("PPCB")),
+            lambda: focus.set("NWGL"),  # another scanner pick
+            ("NASDAQ_BOOK", book_entry("NWGL")),
+            lambda: focus.set("AAPL"),  # back to a watchlist symbol
+            ("NASDAQ_BOOK", book_entry("AAPL")),
+        ]
+    )
+    broker = await make_broker(stream)
+
+    await take(broker, focus, 3)
+
+    level_one = [call for call in stream.calls if call[0].startswith("L1")]
+    assert level_one == [
+        ("L1", ["AAPL"]),  # the watchlist, subscribed once and never touched
+        ("L1 add", ["PPCB"]),
+        ("L1 unsubs", ["PPCB"]),
+        ("L1 add", ["NWGL"]),
+        # AAPL is already streaming, so nothing is added
+        ("L1 unsubs", ["NWGL"]),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_adds_the_extra_symbol_again_after_a_reconnect():
+    focus = BookFocus()
+    focus.set("PPCB")
+    dropped = FakeBookStream()  # connection drops right away
+    second = FakeBookStream([("NASDAQ_BOOK", book_entry("PPCB"))])
+    broker = await make_broker(dropped, second)
+
+    await take(broker, focus, 1)
+
+    assert ("L1 add", ["PPCB"]) in dropped.calls
+    assert ("L1 add", ["PPCB"]) in second.calls

@@ -79,4 +79,16 @@ describe('Scanner', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/scanner?preset=movers-10', expect.anything())
     expect(localStorage.getItem('scanner:preset')).toBe('movers-10')
   })
+
+  it('picks a row for the chart and highlights the chart symbol', async () => {
+    serve(RUNNING)
+    const onSelect = vi.fn()
+    render(<Scanner selected="UCAR" onSelect={onSelect} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'PPCB' }))
+
+    expect(onSelect).toHaveBeenCalledWith('PPCB')
+    expect(screen.getByText('UCAR').closest('tr')).toHaveClass('selected')
+    expect(screen.getByText('PPCB').closest('tr')).not.toHaveClass('selected')
+  })
 })
