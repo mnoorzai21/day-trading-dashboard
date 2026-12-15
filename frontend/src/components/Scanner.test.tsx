@@ -1,16 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ScannerSnapshot } from '../api/scanner'
+import type { ScannerPreset, ScannerSnapshot } from '../api/scanner'
 import { Scanner } from './Scanner'
 
-function answer(snapshot: ScannerSnapshot) {
-  return vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue({ ok: true, json: async () => snapshot } as Response)
-}
+const PRESETS: ScannerPreset[] = [
+  { id: 'five-pillars', name: '5 Pillars', description: '$1-$20, up 20%+, RVol 5x+.' },
+  { id: 'movers-10', name: '10% movers', description: '$1-$20, up 10%+.' },
+]
 
 const RUNNING: ScannerSnapshot = {
   status: 'running',
+  preset: 'five-pillars',
   updated_at: '2026-12-15T18:50:57Z',
   scanned: 5856,
   rows: [
@@ -19,13 +19,22 @@ const RUNNING: ScannerSnapshot = {
   ],
 }
 
+/** Fake backend: the preset list, and `scanner` for every scanner request. */
+function serve(scanner: unknown) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const body = String(input).includes('/presets') ? PRESETS : scanner
+    return { ok: true, json: async () => body } as Response
+  })
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe('Scanner', () => {
   it('shows the matches with readable numbers', async () => {
-    answer(RUNNING)
+    serve(RUNNING)
     render(<Scanner />)
 
     expect(await screen.findByText('PPCB')).toBeInTheDocument()
@@ -37,7 +46,7 @@ describe('Scanner', () => {
   })
 
   it('says when nothing matches', async () => {
-    answer({ ...RUNNING, rows: [] })
+    serve({ ...RUNNING, rows: [] })
     render(<Scanner />)
 
     expect(await screen.findByText('No stocks match right now.')).toBeInTheDocument()
@@ -51,12 +60,23 @@ describe('Scanner', () => {
   })
 
   it('treats an unexpected response as offline instead of crashing', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ status: 'ok', version: '0.1.0' }),
-    } as Response)
+    serve({ status: 'ok', version: '0.1.0' })
     render(<Scanner />)
 
     expect(await screen.findByText('Scanner offline.')).toBeInTheDocument()
+  })
+
+  it('switches presets and remembers the choice', async () => {
+    const fetchSpy = serve(RUNNING)
+    render(<Scanner />)
+
+    await screen.findByRole('option', { name: '10% movers' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Scanner preset' }), {
+      target: { value: 'movers-10' },
+    })
+
+    expect(await screen.findByText('$1-$20, up 10%+.')).toBeInTheDocument()
+    expect(fetchSpy).toHaveBeenCalledWith('/api/scanner?preset=movers-10', expect.anything())
+    expect(localStorage.getItem('scanner:preset')).toBe('movers-10')
   })
 })

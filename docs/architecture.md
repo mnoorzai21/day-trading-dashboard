@@ -210,8 +210,11 @@ Findings from live tests (Dec 10, 2026):
   limiter, so the scanner can't starve the charts or the live feed.
 - **Engine:** `scan(quotes, criteria)` is a pure function. `Criteria` fields set to `None` don't
   filter, so every preset is data rather than code. Matches are sorted biggest gain first.
-- **Default preset:** price $1–$20, up at least 20%, RVol at least 5×. Float and catalyst are
-  checked in Phase 5.
+- **Presets:** 5 Pillars (price $1–$20, up 20%+, RVol 5×+; the default), 10% movers ($1–$20,
+  up 10%+) and Pre-market gappers ($1–$20, up 10%+, 100K+ shares). Each sweep fetches the
+  quotes once and filters them with every preset, so presets cost no extra Schwab calls.
+  `GET /api/scanner?preset=<id>` returns one preset's matches; `GET /api/scanner/presets` lists
+  them. The panel remembers the last preset in `localStorage`.
 - **Scanner RVol:** today's volume ÷ the 10-day average daily volume from Schwab's quote
   response. It is a full-day ratio, so it runs low early in the session. The watchlist's
   time-of-day RVol needs stored history per symbol, which the scanner doesn't have for

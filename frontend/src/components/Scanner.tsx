@@ -1,9 +1,71 @@
-import { useScanner } from '../hooks/useScanner'
+import { useState } from 'react'
+import type { ScannerSnapshot } from '../api/scanner'
+import { useScanner, useScannerPresets } from '../hooks/useScanner'
 import { formatChange, formatRvol, formatVolume } from '../lib/scanner'
 
-export function Scanner() {
-  const { snapshot, offline } = useScanner()
+const DEFAULT_PRESET = 'five-pillars'
+const STORAGE_KEY = 'scanner:preset'
 
+function loadPreset(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEY) ?? DEFAULT_PRESET
+  } catch {
+    return DEFAULT_PRESET
+  }
+}
+
+function savePreset(id: string) {
+  try {
+    localStorage.setItem(STORAGE_KEY, id)
+  } catch {
+    // storage blocked: the choice lasts for this visit only
+  }
+}
+
+export function Scanner() {
+  const [chosen, setChosen] = useState(loadPreset)
+  const presets = useScannerPresets()
+  // A saved preset that no longer exists falls back to the default
+  const known = presets.length === 0 || presets.some((p) => p.id === chosen)
+  const preset = known ? chosen : DEFAULT_PRESET
+  const { snapshot, offline } = useScanner(preset)
+  const description = presets.find((p) => p.id === preset)?.description
+
+  function choose(id: string) {
+    setChosen(id)
+    savePreset(id)
+  }
+
+  return (
+    <div className="scanner">
+      {presets.length > 0 && (
+        <div className="scanner-toolbar">
+          <select
+            aria-label="Scanner preset"
+            value={preset}
+            onChange={(event) => choose(event.target.value)}
+          >
+            {presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {description && <span className="scanner-note">{description}</span>}
+        </div>
+      )}
+      <ScannerBody snapshot={snapshot} offline={offline} />
+    </div>
+  )
+}
+
+function ScannerBody({
+  snapshot,
+  offline,
+}: {
+  snapshot: ScannerSnapshot | null
+  offline: boolean
+}) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
   }
@@ -13,12 +75,12 @@ export function Scanner() {
 
   const { rows, scanned, status } = snapshot
   return (
-    <div className="scanner">
+    <>
       <p className="scanner-note">
         {rows.length} {rows.length === 1 ? 'match' : 'matches'} · {scanned.toLocaleString('en-US')}{' '}
         scanned
         {status === 'error' && ' · error, retrying'}
-        {offline && ' · offline'} · Float and news in Phase 5
+        {offline && ' · offline'}
       </p>
       {rows.length === 0 ? (
         <p className="scanner-note">No stocks match right now.</p>
@@ -46,6 +108,6 @@ export function Scanner() {
           </tbody>
         </table>
       )}
-    </div>
+    </>
   )
 }

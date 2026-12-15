@@ -1,4 +1,4 @@
-// The backend's scanner results: the latest sweep's matches, biggest gainers first.
+// The backend's scanner: its presets, and each preset's latest matches.
 
 export type ScannerStatus = 'idle' | 'running' | 'error'
 
@@ -12,9 +12,16 @@ export interface ScannerRow {
 
 export interface ScannerSnapshot {
   status: ScannerStatus
+  preset: string
   updated_at: string | null
   scanned: number
   rows: ScannerRow[]
+}
+
+export interface ScannerPreset {
+  id: string
+  name: string
+  description: string
 }
 
 /** True when the JSON has the fields the scanner panel reads. */
@@ -24,14 +31,37 @@ function isSnapshot(value: unknown): value is ScannerSnapshot {
   return Array.isArray(candidate.rows) && typeof candidate.scanned === 'number'
 }
 
-export async function fetchScanner(signal?: AbortSignal): Promise<ScannerSnapshot> {
-  const response = await fetch('/api/scanner', { signal })
+function isPresetList(value: unknown): value is ScannerPreset[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item: unknown) => {
+      if (typeof item !== 'object' || item === null) return false
+      const preset = item as Partial<ScannerPreset>
+      return typeof preset.id === 'string' && typeof preset.name === 'string'
+    })
+  )
+}
+
+async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, { signal })
   if (!response.ok) {
-    throw new Error(`Scanner request failed: ${response.status}`)
+    throw new Error(`Request failed: ${url} (${response.status})`)
   }
-  const body: unknown = await response.json()
+  return (await response.json()) as unknown
+}
+
+export async function fetchScanner(preset: string, signal?: AbortSignal): Promise<ScannerSnapshot> {
+  const body = await getJson(`/api/scanner?preset=${encodeURIComponent(preset)}`, signal)
   if (!isSnapshot(body)) {
     throw new Error('Scanner response has an unexpected shape')
+  }
+  return body
+}
+
+export async function fetchPresets(signal?: AbortSignal): Promise<ScannerPreset[]> {
+  const body = await getJson('/api/scanner/presets', signal)
+  if (!isPresetList(body)) {
+    throw new Error('Presets response has an unexpected shape')
   }
   return body
 }

@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
-import { fetchScanner, type ScannerSnapshot } from '../api/scanner'
+import {
+  fetchPresets,
+  fetchScanner,
+  type ScannerPreset,
+  type ScannerSnapshot,
+} from '../api/scanner'
 
 /** The backend sweeps every 30 s; asking every 5 s shows a new sweep soon after it lands. */
 export const SCANNER_POLL_MS = 5000
 
-export function useScanner(): { snapshot: ScannerSnapshot | null; offline: boolean } {
-  const [snapshot, setSnapshot] = useState<ScannerSnapshot | null>(null)
+/** Polls one preset's matches. Switching presets restarts polling for the new one. */
+export function useScanner(preset: string): {
+  snapshot: ScannerSnapshot | null
+  offline: boolean
+} {
+  // Tagged with its preset, so a switch never shows the previous preset's rows
+  const [result, setResult] = useState<{ preset: string; snapshot: ScannerSnapshot } | null>(null)
   const [offline, setOffline] = useState(false)
 
   useEffect(() => {
@@ -14,10 +24,11 @@ export function useScanner(): { snapshot: ScannerSnapshot | null; offline: boole
 
     async function poll() {
       try {
-        setSnapshot(await fetchScanner(controller.signal))
+        const snapshot = await fetchScanner(preset, controller.signal)
+        setResult({ preset, snapshot })
         setOffline(false)
       } catch {
-        if (controller.signal.aborted) return // unmounted: stop quietly
+        if (controller.signal.aborted) return // unmounted or switched: stop quietly
         setOffline(true)
       }
       timer = setTimeout(() => void poll(), SCANNER_POLL_MS)
@@ -28,7 +39,24 @@ export function useScanner(): { snapshot: ScannerSnapshot | null; offline: boole
       controller.abort()
       clearTimeout(timer)
     }
+  }, [preset])
+
+  return { snapshot: result?.preset === preset ? result.snapshot : null, offline }
+}
+
+/** The preset list, loaded once. Empty until it arrives (or if it can't be loaded). */
+export function useScannerPresets(): ScannerPreset[] {
+  const [presets, setPresets] = useState<ScannerPreset[]>([])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchPresets(controller.signal)
+      .then(setPresets)
+      .catch(() => {
+        // no list: the scanner still works with the default preset
+      })
+    return () => controller.abort()
   }, [])
 
-  return { snapshot, offline }
+  return presets
 }
