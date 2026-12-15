@@ -17,7 +17,7 @@ class Preset:
 FIVE_PILLARS = Preset(
     id="five-pillars",
     name="5 Pillars",
-    description="$1-$20, up 20%+, RVol 5x+. Float and catalyst are added with the news source.",
+    description="$1-$20, up 20%+, RVol 5x+, float under 20M (? = unknown). News comes next.",
     criteria=DEFAULT_CRITERIA,
 )
 
@@ -26,14 +26,15 @@ EARLY_MOVERS = Preset(
     id="early-movers",
     name="Early movers",
     description=(
-        "$1-$20, up 10%+, RVol 5x+, 500K+ shares, spread 1% or less, up 2%+ in 5 min. "
-        "Float and today's news are added with the news source."
+        "$1-$20, up 10%+, RVol 5x+, float under 20M (? = unknown), 500K+ shares, "
+        "spread 1% or less, up 2%+ in 5 min. Today's news comes next."
     ),
     criteria=Criteria(
         min_price=Decimal(1),
         max_price=Decimal(20),
         min_change_pct=Decimal(10),
         min_rvol=Decimal(5),
+        max_float=20_000_000,
         min_volume=500_000,
         max_spread_pct=Decimal(1),
         min_change_5m_pct=Decimal(2),

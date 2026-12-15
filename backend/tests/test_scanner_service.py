@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 from fastapi import FastAPI
@@ -12,6 +12,7 @@ from app.api.scanner import router
 from app.brokers.models import Quote
 from app.scanner.engine import ScanRow
 from app.scanner.service import ScannerService
+from app.storage.floats import FloatRecord, FloatStore
 from app.storage.migrate import migrate
 from app.storage.tickers import TickerStore
 from app.universe.symbols import Ticker
@@ -60,13 +61,20 @@ def _no_broker() -> NoReturn:
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> TickerStore:
-    db_file = tmp_path / "test.db"
-    migrate(db_file)
-    tickers = TickerStore(db_file)
-    tickers.replace_all([Ticker(s, s, "Nasdaq")
-                        for s in ("AAA", "BBB", "CCC", "DDD", "EEE")])
-    return tickers
+def db_file(tmp_path: Path) -> Path:
+    path = tmp_path / "test.db"
+    migrate(path)
+    TickerStore(path).replace_all(
+        [Ticker(s, s, "Nasdaq") for s in ("AAA", "BBB", "CCC", "DDD", "EEE")]
+    )
+    return path
+
+
+def _service(db_file: Path, **options: Any) -> ScannerService:
+    """A scanner on the test database (never the real one)."""
+    return ScannerService(
+        _no_broker, store=TickerStore(db_file), float_store=FloatStore(db_file), **options
+    )
 
 
 def _client(service: ScannerService) -> TestClient:
@@ -77,29 +85,32 @@ def _client(service: ScannerService) -> TestClient:
 
 
 @pytest.mark.asyncio
-async def test_sweep_quotes_once_and_filters_every_preset(store: TickerStore) -> None:
+async def test_sweep_quotes_once_and_filters_every_preset(db_file: Path) -> None:
+    FloatStore(db_file).replace_all(
+        [FloatRecord("AAA", 30_000_000)])  # too big; EEE unknown
     source = FakeQuotes({
-        "AAA": _quote("AAA", "6.50", "5.00", 6_000_000),  # +30%, RVol 6
+        # +30%, RVol 6, float 30M
+        "AAA": _quote("AAA", "6.50", "5.00", 6_000_000),
         "CCC": _quote("CCC", "5.50", "5.00", 6_000_000),  # +10%
-        "EEE": _quote("EEE", "3.00", "2.00", 9_000_000),  # +50%, RVol 9
+        # +50%, RVol 9, float unknown
+        "EEE": _quote("EEE", "3.00", "2.00", 9_000_000),
     })
-    service = ScannerService(_no_broker, store=store,
-                             batch_size=2, clock=lambda: NOW)
+    service = _service(db_file, batch_size=2, clock=lambda: NOW)
 
     results = await service.sweep(source)
 
     assert source.calls == [["AAA", "BBB"], ["CCC", "DDD"], ["EEE"]]
-    assert [row.symbol for row in results["five-pillars"]] == ["EEE", "AAA"]
+    assert [(row.symbol, row.float_shares)
+            for row in results["five-pillars"]] == [("EEE", None)]
     assert results["early-movers"] == []  # no 5-minute history yet
     assert service.scanned == 3
     assert service.updated_at == NOW
 
 
 @pytest.mark.asyncio
-async def test_early_movers_need_a_fast_tradable_move(store: TickerStore) -> None:
+async def test_early_movers_need_a_fast_tradable_move(db_file: Path) -> None:
     times = iter([NOW, NOW + timedelta(minutes=5)])
-    service = ScannerService(_no_broker, store=store,
-                             clock=lambda: next(times))
+    service = _service(db_file, clock=lambda: next(times))
     await service.sweep(FakeQuotes({
         "AAA": _quote("AAA", "5.50", "5.00", 6_000_000, "5.49", "5.51"),
         "BBB": _quote("BBB", "5.60", "5.00", 6_000_000, "5.59", "5.61"),
@@ -119,8 +130,8 @@ async def test_early_movers_need_a_fast_tradable_move(store: TickerStore) -> Non
     assert results["early-movers"][0].change_5m_pct == Decimal("2.73")
 
 
-def test_api_returns_the_chosen_presets_matches(store: TickerStore) -> None:
-    service = ScannerService(_no_broker, store=store)
+def test_api_returns_the_chosen_presets_matches(db_file: Path) -> None:
+    service = _service(db_file)
     service.status = "running"
     service.scanned = 5856
     service.results = {
@@ -139,15 +150,13 @@ def test_api_returns_the_chosen_presets_matches(store: TickerStore) -> None:
     assert [row["symbol"] for row in early["rows"]] == ["AAA", "CCC"]
 
 
-def test_api_rejects_an_unknown_preset(store: TickerStore) -> None:
-    response = _client(ScannerService(_no_broker, store=store)).get(
-        "/api/scanner", params={"preset": "nope"}
-    )
+def test_api_rejects_an_unknown_preset(db_file: Path) -> None:
+    response = _client(_service(db_file)).get(
+        "/api/scanner", params={"preset": "nope"})
     assert response.status_code == 404
 
 
-def test_api_lists_the_presets(store: TickerStore) -> None:
-    presets = _client(ScannerService(_no_broker, store=store)
-                      ).get("/api/scanner/presets").json()
+def test_api_lists_the_presets(db_file: Path) -> None:
+    presets = _client(_service(db_file)).get("/api/scanner/presets").json()
     assert [p["id"] for p in presets] == [
         "five-pillars", "early-movers", "gappers"]

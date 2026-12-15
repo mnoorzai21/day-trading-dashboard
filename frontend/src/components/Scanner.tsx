@@ -98,6 +98,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
               <th>Volume</th>
               <th>RVol</th>
               <th title="Change over the last 5 minutes">5m</th>
+              <th>Float</th>
             </tr>
           </thead>
           <tbody>
@@ -117,6 +118,15 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
                 <td>{formatVolume(row.volume)}</td>
                 <td>{formatRvol(row.rvol)}</td>
                 <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>
+                <td>
+                  {typeof row.float_shares === 'number' ? (
+                    formatVolume(row.float_shares)
+                  ) : (
+                    <span className="scanner-unknown" title="Float unknown: check it yourself">
+                      ?
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

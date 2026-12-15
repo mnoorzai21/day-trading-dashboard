@@ -648,3 +648,10 @@ body {
   border: none;
   cursor: pointer;
 }
+
+/* An unknown value the trader should check, e.g. a missing float. */
+.scanner-unknown {
+  font-weight: 600;
+  color: var(--warn, #f5a524);
+  cursor: help;
+}

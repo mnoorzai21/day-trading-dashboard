@@ -10,6 +10,7 @@ export interface ScannerRow {
   rvol: string | null
   spread_pct?: string | null
   change_5m_pct?: string | null // how much it moved in the last 5 minutes
+  float_shares?: number | null // null = unknown (shown as "?")
 }
 
 export interface ScannerSnapshot {

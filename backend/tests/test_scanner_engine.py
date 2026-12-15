@@ -76,3 +76,17 @@ def test_five_minute_change_uses_the_earlier_price() -> None:
                  1_000_000), price_5m_ago=Decimal("6.25"))
     assert row is not None
     assert row.change_5m_pct == Decimal("4.00")  # 0.25 / 6.25
+
+
+def test_float_under_the_limit_or_unknown_passes() -> None:
+    quotes = [
+        quote("SMALL", "6.50", "5.00", 6_000_000, 1_000_000),
+        quote("BIG", "6.50", "5.00", 6_000_000, 1_000_000),
+        quote("NOFL", "6.50", "5.00", 6_000_000, 1_000_000),
+    ]
+    floats = {"SMALL": 6_900_000, "BIG": 37_000_000}  # NOFL: no float data
+
+    rows = scan(quotes, DEFAULT_CRITERIA, floats=floats)
+
+    assert {row.symbol: row.float_shares for row in rows} == {
+        "SMALL": 6_900_000, "NOFL": None}

@@ -22,6 +22,7 @@ class ScannerRowOut(BaseModel):
     rvol: Decimal | None
     spread_pct: Decimal | None = None
     change_5m_pct: Decimal | None = None
+    float_shares: int | None = None
 
 
 class ScannerResponse(BaseModel):
