@@ -123,6 +123,11 @@ Implemented in `backend/app/market/`:
   midnight Chicago, which created two rows per day. `parse_candles` now pins daily bars to midnight
   New York; migration `0002` deleted the old daily bars so the backfill reloaded a clean year.
   `lastPerTime` and `ChartErrorBoundary` keep any remaining bad data from crashing the dashboard.
+  - **Live candles:** the chart symbol's quotes from `/ws/live` extend the stored 1m bars in the
+  browser (`applyTick`): same minute → update high/low/close/volume; new minute → new bar; earlier
+  minute → ignored. Volume per update is the change in the day's running total. 5m bars are built
+  from the live 1m bars, so they move too; daily bars stay as stored. `useLiveBars` updates its
+  state during render when its inputs change (React's alternative to an effect for this case).
 
 ## Level 2 (order book)
 
