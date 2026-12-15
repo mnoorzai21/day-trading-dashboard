@@ -105,4 +105,18 @@ describe('Scanner', () => {
     expect(await screen.findByText('+2.73%')).toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
   })
+
+  it('shows the float, or a flagged "?" when it is unknown', async () => {
+    serve({
+      ...RUNNING,
+      rows: [
+        { ...RUNNING.rows[0], float_shares: 6_914_616 },
+        { ...RUNNING.rows[1], float_shares: null },
+      ],
+    })
+    render(<Scanner />)
+
+    expect(await screen.findByText('6.9M')).toBeInTheDocument()
+    expect(screen.getByText('?')).toHaveAttribute('title', 'Float unknown: check it yourself')
+  })
 })

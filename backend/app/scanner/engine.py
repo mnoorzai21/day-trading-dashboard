@@ -21,15 +21,18 @@ class Criteria:
     max_spread_pct: Decimal | None = None  # (ask - bid) / midpoint, in percent
     # price change over the last 5 minutes
     min_change_5m_pct: Decimal | None = None
+    # float must be below this; an UNKNOWN float still passes
+    max_float: int | None = None
 
 
-# Small-cap momentum: price $1-$20, up 20%+, RVol above 5x.
-# Float and catalyst are added with the news source.
+# The 5 pillars the scanner can check: price $1-$20, up 20%+, RVol above 5x, float under 20M.
+# The catalyst (news) is added with the news source.
 DEFAULT_CRITERIA = Criteria(
     min_price=Decimal(1),
     max_price=Decimal(20),
     min_change_pct=Decimal(20),
     min_rvol=Decimal(5),
+    max_float=20_000_000,
 )
 
 
@@ -42,6 +45,8 @@ class ScanRow:
     rvol: Decimal | None  # today's volume / 10-day average; None if no average
     spread_pct: Decimal | None = None  # None without a valid bid and ask
     change_5m_pct: Decimal | None = None  # None until 5 minutes of history exist
+    # None when no source knows it (shown as "?")
+    float_shares: int | None = None
 
 
 def _pct(part: Decimal, whole: Decimal) -> Decimal:
@@ -56,7 +61,9 @@ def spread_pct(quote: Quote) -> Decimal | None:
     return _pct(quote.ask - quote.bid, midpoint)
 
 
-def to_row(quote: Quote, price_5m_ago: Decimal | None = None) -> ScanRow | None:
+def to_row(
+    quote: Quote, price_5m_ago: Decimal | None = None, float_shares: int | None = None
+) -> ScanRow | None:
     """A scanner row, or None if the quote can't give a % change (no last or previous close)."""
     if quote.last is None or not quote.previous_close:
         return None
@@ -76,6 +83,7 @@ def to_row(quote: Quote, price_5m_ago: Decimal | None = None) -> ScanRow | None:
         rvol=rvol,
         spread_pct=spread_pct(quote),
         change_5m_pct=change_5m,
+        float_shares=float_shares,
     )
 
 
@@ -85,6 +93,12 @@ def _at_least(value: Decimal | int | None, minimum: Decimal | int | None) -> boo
 
 def _at_most(value: Decimal | int | None, maximum: Decimal | int | None) -> bool:
     return maximum is None or (value is not None and value <= maximum)
+
+
+def _float_ok(float_shares: int | None, max_float: int | None) -> bool:
+    """Below the limit passes. Unknown passes too: many foreign small caps have no float data,
+    and they are often the day's biggest movers, so they stay visible (flagged "?")."""
+    return max_float is None or float_shares is None or float_shares < max_float
 
 
 def matches(row: ScanRow, criteria: Criteria) -> bool:
@@ -97,6 +111,7 @@ def matches(row: ScanRow, criteria: Criteria) -> bool:
         _at_least(row.rvol, c.min_rvol),
         _at_most(row.spread_pct, c.max_spread_pct),
         _at_least(row.change_5m_pct, c.min_change_5m_pct),
+        _float_ok(row.float_shares, c.max_float),
     )
     return all(checks)
 
@@ -105,9 +120,16 @@ def scan(
     quotes: Iterable[Quote],
     criteria: Criteria,
     prices_5m_ago: Mapping[str, Decimal] | None = None,
+    floats: Mapping[str, int] | None = None,
 ) -> list[ScanRow]:
-    """Rows that match, biggest gainers first. `prices_5m_ago` maps symbol -> earlier last price."""
+    """Rows that match, biggest gainers first.
+
+    `prices_5m_ago` maps symbol -> earlier last price; `floats` maps symbol -> float shares.
+    """
     past = prices_5m_ago or {}
-    rows = (to_row(quote, past.get(quote.symbol)) for quote in quotes)
+    known_floats = floats or {}
+    rows = (
+        to_row(quote, past.get(quote.symbol), known_floats.get(quote.symbol)) for quote in quotes
+    )
     hits = [row for row in rows if row is not None and matches(row, criteria)]
     return sorted(hits, key=lambda row: row.change_pct, reverse=True)

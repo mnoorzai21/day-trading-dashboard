@@ -219,6 +219,10 @@ Findings from live tests (Dec 10, 2026):
 - **5-minute move:** the service keeps the last ~20 minutes of sweeps (40 at most) and compares
   each stock's price with the newest sweep at least 5 minutes old. Early movers stays empty for
   the first 5 minutes after the backend starts.
+- **Float:** 5 Pillars and Early movers need a float under 20M shares (from the `floats`
+  table, read once per sweep). An **unknown** float passes and shows as an amber "?": many
+  foreign small caps have no float data and are often the day's biggest movers, so they stay
+  visible for the trader to check.
 - **Spread:** (ask − bid) as a percent of the midpoint, so the 1% rule is fair at every price.
 - **Scanner RVol:** today's volume ÷ the 10-day average daily volume from Schwab's quote
   response. It is a full-day ratio, so it runs low early in the session. The watchlist's

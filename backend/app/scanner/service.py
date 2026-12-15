@@ -13,6 +13,7 @@ from app.brokers.base import BrokerAdapter
 from app.brokers.models import Quote
 from app.scanner.engine import ScanRow, scan
 from app.scanner.presets import PRESETS, Preset
+from app.storage.floats import FloatStore
 from app.storage.tickers import TickerStore
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ class ScannerService:
         self,
         broker_factory: Callable[[], BrokerAdapter],
         store: TickerStore | None = None,
+        float_store: FloatStore | None = None,
         presets: Sequence[Preset] = PRESETS,
         interval: float = 30.0,
         batch_size: int = 500,
@@ -46,6 +48,7 @@ class ScannerService:
     ) -> None:
         self._broker_factory = broker_factory
         self._store = store or TickerStore()
+        self._floats = float_store or FloatStore()
         self._interval = interval
         self._batch_size = batch_size
         self._clock = clock
@@ -80,8 +83,10 @@ class ScannerService:
 
         now = self._clock()
         past = self._prices_at(now - MOMENTUM_WINDOW)
-        self.results = {preset.id: scan(
-            quotes, preset.criteria, past) for preset in self.presets}
+        floats = self._floats.shares()
+        self.results = {
+            preset.id: scan(quotes, preset.criteria, past, floats) for preset in self.presets
+        }
         self._history.append(
             (now, {q.symbol: q.last for q in quotes if q.last is not None}))
         self.scanned = len(quotes)
