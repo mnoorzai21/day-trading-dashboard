@@ -272,3 +272,7 @@ Findings from live tests (Dec 10, 2026):
 - **Storage:** the `companies` table (migration 0005), one row per symbol, looked up once. An
   unknown country is retried after 7 days. `python -m app.universe.countries NIO TEVA` looks
   symbols up again by hand.
+- **In the scanner:** after each sweep, the countries of new matches (from any preset, 5 Pillars
+  first) are looked up, at most 10 per sweep, in a worker thread (`asyncio.to_thread`) so the
+  event loop never waits on the SEC. A failed lookup never stops the scan. The API joins the
+  stored country onto each row; the engine stays pure (quotes in, matches out).

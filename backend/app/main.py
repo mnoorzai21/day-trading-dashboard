@@ -19,6 +19,7 @@ from app.config import get_settings
 from app.live.service import LiveService
 from app.scanner.service import ScannerService
 from app.storage.migrate import migrate
+from app.universe.countries import CountryResolver
 
 
 def create_app(
@@ -28,7 +29,9 @@ def create_app(
 ) -> FastAPI:
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
-    scanner_service = scanner or ScannerService(broker_factory=SchwabBroker)
+    scanner_service = scanner or ScannerService(
+        broker_factory=SchwabBroker, country_lookup=CountryResolver()
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
