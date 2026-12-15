@@ -1,6 +1,6 @@
 """Shared FastAPI dependencies."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -37,3 +37,12 @@ def get_bar_store() -> BarStore:
 
 
 BarStoreDep = Annotated[BarStore, Depends(get_bar_store)]
+
+
+def get_broker_factory() -> Callable[[], BrokerAdapter]:
+    """How to make a broker when a request may need one. Tests override this with a fake."""
+    return SchwabBroker
+
+
+BrokerFactoryDep = Annotated[Callable[[],
+                                      BrokerAdapter], Depends(get_broker_factory)]

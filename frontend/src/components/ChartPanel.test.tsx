@@ -43,7 +43,10 @@ describe('ChartPanel', () => {
 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
-    expect(fetchMock).toHaveBeenCalledWith('/api/bars?symbol=SPY&timeframe=1m', expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/bars?symbol=SPY&timeframe=1m&fill=true',
+      expect.anything(),
+    )
     toCandles([BAR], (iso) => toChartTime(iso, '1m'))
   })
 
@@ -55,7 +58,7 @@ describe('ChartPanel', () => {
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
-        '/api/bars?symbol=SPY&timeframe=1d',
+        '/api/bars?symbol=SPY&timeframe=1d&fill=true',
         expect.anything(),
       ),
     )

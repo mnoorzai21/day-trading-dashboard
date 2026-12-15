@@ -50,7 +50,7 @@ export default function App() {
           }
           scanner={
             <Panel title="Scanner">
-              <Scanner />
+              <Scanner selected={chartSymbol} onSelect={setPicked} />
             </Panel>
           }
           level2={

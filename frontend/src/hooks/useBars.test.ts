@@ -37,7 +37,10 @@ describe('useBars', () => {
 
     expect(result.current).toEqual({ status: 'loading' })
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', bars: [BAR] }))
-    expect(fetchMock).toHaveBeenCalledWith('/api/bars?symbol=SPY&timeframe=1m', expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/bars?symbol=SPY&timeframe=1m&fill=true',
+      expect.anything(),
+    )
   })
 
   it('reports an HTTP error', async () => {

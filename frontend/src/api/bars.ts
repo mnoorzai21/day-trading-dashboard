@@ -1,4 +1,5 @@
-// GET /api/bars: stored historical bars (see backend/app/api/bars.py).
+// GET /api/bars: historical bars (see backend/app/api/bars.py). fill=true asks the backend to
+// fetch missing or stale bars from Schwab first, so any symbol charts, even if never backfilled.
 // Prices arrive as strings, e.g. "720.3427", so no precision is lost on the way.
 
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '1d'
@@ -19,7 +20,7 @@ export async function fetchBars(
   timeframe: Timeframe = '1m',
   signal?: AbortSignal,
 ): Promise<Bar[]> {
-  const params = new URLSearchParams({ symbol, timeframe })
+  const params = new URLSearchParams({ symbol, timeframe, fill: 'true' })
   const response = await fetch(`/api/bars?${params}`, { signal })
   if (!response.ok) {
     throw new Error(`Bars request failed with HTTP ${response.status}`)

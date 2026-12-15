@@ -22,7 +22,12 @@ function savePreset(id: string) {
   }
 }
 
-export function Scanner() {
+interface ScannerProps {
+  selected?: string // the chart's symbol, highlighted when it's in the list
+  onSelect?: (symbol: string) => void
+}
+
+export function Scanner({ selected, onSelect }: ScannerProps) {
   const [chosen, setChosen] = useState(loadPreset)
   const presets = useScannerPresets()
   // A saved preset that no longer exists falls back to the default
@@ -54,18 +59,17 @@ export function Scanner() {
           {description && <span className="scanner-note">{description}</span>}
         </div>
       )}
-      <ScannerBody snapshot={snapshot} offline={offline} />
+      <ScannerBody snapshot={snapshot} offline={offline} selected={selected} onSelect={onSelect} />
     </div>
   )
 }
 
-function ScannerBody({
-  snapshot,
-  offline,
-}: {
+interface ScannerBodyProps extends ScannerProps {
   snapshot: ScannerSnapshot | null
   offline: boolean
-}) {
+}
+
+function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
   }
@@ -97,8 +101,16 @@ function ScannerBody({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.symbol}>
-                <td className="scanner-symbol">{row.symbol}</td>
+              <tr
+                key={row.symbol}
+                className={row.symbol === selected ? 'scanner-row selected' : 'scanner-row'}
+                onClick={() => onSelect?.(row.symbol)}
+              >
+                <td className="scanner-symbol">
+                  <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
+                    {row.symbol}
+                  </button>
+                </td>
                 <td>{row.last}</td>
                 <td className="scanner-up">{formatChange(row.change_pct)}</td>
                 <td>{formatVolume(row.volume)}</td>

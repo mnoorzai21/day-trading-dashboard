@@ -224,3 +224,16 @@ Findings from live tests (Dec 10, 2026):
   using it, so a bad response shows "offline" instead of crashing the dashboard.
 - **Failure handling:** if a sweep fails, the status turns `error`, the reason is logged and
   the scanner retries after 30 seconds. The last good results stay on screen.
+
+## Click to chart
+
+- **Scanner → chart:** clicking a scanner row sets the chart symbol, so the chart, Level 2 and
+  Time & Sales all follow it. The row for the chart's symbol is highlighted.
+- **One extra stream symbol:** the stream always carries the watchlist. When the focused symbol
+  isn't on it, the stream loop ADDs that one symbol to Level 1 and UNSUBSCRIBEs it when the
+  focus moves on (never SUBS, which would replace the whole watchlist). After a reconnect it is
+  added again, like the book.
+- **Bars on demand:** `/api/bars?fill=true` fetches missing or stale bars from Schwab before
+  answering (only the part after the newest stored bar) and saves them. A symbol that was never
+  backfilled still charts, and watchlist charts get their small gaps filled. If Schwab fails,
+  the stored bars are returned and a warning is logged.
