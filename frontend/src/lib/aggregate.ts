@@ -4,8 +4,8 @@
 
 import type { Bar, Timeframe } from '../api/bars'
 
-const higher = (a: string, b: string) => (Number(b) > Number(a) ? b : a)
-const lower = (a: string, b: string) => (Number(b) < Number(a) ? b : a)
+export const higher = (a: string, b: string) => (Number(b) > Number(a) ? b : a)
+export const lower = (a: string, b: string) => (Number(b) < Number(a) ? b : a)
 
 /** Combine bars into `minutes`-long bars. Input must be oldest first, as the API returns it. */
 export function aggregate(bars: Bar[], minutes: number, timeframe: Timeframe): Bar[] {

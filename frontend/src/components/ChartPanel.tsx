@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Bar, Timeframe } from '../api/bars'
+import type { SymbolMetrics } from '../api/live'
+import { useLiveBars } from '../hooks/useLiveBars'
 import { useBars } from '../hooks/useBars'
 import { aggregate } from '../lib/aggregate'
 import {
@@ -31,20 +33,25 @@ interface ChartPanelProps {
   symbols: string[]
   symbol: string // owned by App, so other panels (Level 2) can follow it
   onSymbolChange: (symbol: string) => void
+  latest?: SymbolMetrics // the chart symbol's newest live quote, for live candles
 }
 
-export function ChartPanel({ symbols, symbol, onSymbolChange }: ChartPanelProps) {
+export function ChartPanel({ symbols, symbol, onSymbolChange, latest }: ChartPanelProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('1m')
   const options = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
 
   // 5-minute bars are built from the stored 1-minute bars, so they need no extra data.
   const source: Timeframe = timeframe === '5m' ? '1m' : timeframe
   const state = useBars(symbol, source)
-  const bars = useMemo(() => {
-    if (state.status !== 'ready') return NO_BARS
-    return timeframe === '5m' ? aggregate(state.bars, 5, '5m') : state.bars
-  }, [state, timeframe])
+  const fetched = state.status === 'ready' ? state.bars : NO_BARS
   const intraday = timeframe !== '1d'
+
+  // Live quotes extend the 1m bars (and so the 5m bars built from them); daily bars stay as stored.
+  const liveBars = useLiveBars(fetched, intraday ? latest : undefined)
+  const bars = useMemo(
+    () => (timeframe === '5m' ? aggregate(liveBars, 5, '5m') : liveBars),
+    [liveBars, timeframe],
+  )
   const viewKey = `${symbol}:${timeframe}`
 
   // Intraday levels only make sense on intraday bars; moving averages work on any timeframe.

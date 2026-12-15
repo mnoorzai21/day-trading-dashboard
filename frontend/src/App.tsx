@@ -38,6 +38,7 @@ export default function App() {
             symbols={config?.watchlist ?? []}
             symbol={chartSymbol}
             onSymbolChange={setPicked}
+            latest={live.rows[chartSymbol]?.metrics}
           />
         </Panel>
         <Panel title="Level 2" area="level2">
