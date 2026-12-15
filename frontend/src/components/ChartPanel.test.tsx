@@ -116,4 +116,24 @@ describe('ChartPanel', () => {
     expect(chart.addSeries).toHaveBeenCalledWith(expect.anything(), expect.anything(), 1)
     expect(screen.getByRole('list', { name: 'Indicators' })).toHaveTextContent('EMA 9')
   })
+
+  it('builds 5-minute candles from the 1-minute bars, without a new request', async () => {
+    const bars: Bar[] = Array.from({ length: 6 }, (_, i) => ({
+      ...BAR,
+      start: new Date(Date.UTC(2026, 11, 9, 14, 30 + i)).toISOString(), // 14:30 … 14:35
+    }))
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(bars)))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPanel(['SPY'])
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: '5m' }))
+
+    // 14:30–14:34 make one 5m bar, 14:35 starts the next.
+    await waitFor(() => expect(latestChart().series[0].setData.mock.lastCall?.[0]).toHaveLength(2))
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('timeframe=5m'),
+      expect.anything(),
+    )
+  })
 })

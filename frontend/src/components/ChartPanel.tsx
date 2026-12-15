@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Bar, Timeframe } from '../api/bars'
 import { useBars } from '../hooks/useBars'
+import { aggregate } from '../lib/aggregate'
 import {
   EMA20_COLOR,
   EMA9_COLOR,
@@ -11,10 +12,10 @@ import {
 } from '../lib/chartTheme'
 import { computeIndicators } from '../lib/indicators'
 import { NO_LEVELS, computeLevels } from '../lib/levels'
+import { ChartErrorBoundary } from './ChartErrorBoundary'
 import { PriceChart } from './PriceChart'
 
-// Only the timeframes the backfill stores today.
-const TIMEFRAMES: Timeframe[] = ['1m', '1d']
+const TIMEFRAMES: Timeframe[] = ['1m', '5m', '1d']
 const NO_BARS: Bar[] = []
 
 const LEGEND: [label: string, color: string, intradayOnly: boolean][] = [
@@ -35,9 +36,16 @@ interface ChartPanelProps {
 export function ChartPanel({ symbols, symbol, onSymbolChange }: ChartPanelProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('1m')
   const options = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
-  const state = useBars(symbol, timeframe)
-  const bars = state.status === 'ready' ? state.bars : NO_BARS
-  const intraday = timeframe === '1m'
+
+  // 5-minute bars are built from the stored 1-minute bars, so they need no extra data.
+  const source: Timeframe = timeframe === '5m' ? '1m' : timeframe
+  const state = useBars(symbol, source)
+  const bars = useMemo(() => {
+    if (state.status !== 'ready') return NO_BARS
+    return timeframe === '5m' ? aggregate(state.bars, 5, '5m') : state.bars
+  }, [state, timeframe])
+  const intraday = timeframe !== '1d'
+  const viewKey = `${symbol}:${timeframe}`
 
   // Intraday levels only make sense on intraday bars; moving averages work on any timeframe.
   const levels = useMemo(() => (intraday ? computeLevels(bars) : NO_LEVELS), [bars, intraday])
@@ -78,13 +86,15 @@ export function ChartPanel({ symbols, symbol, onSymbolChange }: ChartPanelProps)
           )}
         </ul>
       </div>
-      <PriceChart
-        bars={bars}
-        timeframe={timeframe}
-        viewKey={`${symbol}:${timeframe}`}
-        levels={levels}
-        indicators={indicators}
-      />
+      <ChartErrorBoundary resetKey={viewKey}>
+        <PriceChart
+          bars={bars}
+          timeframe={timeframe}
+          viewKey={viewKey}
+          levels={levels}
+          indicators={indicators}
+        />
+      </ChartErrorBoundary>
       {state.status === 'loading' && <p className="chart-message">Loading…</p>}
       {state.status === 'error' && (
         <p className="chart-message" role="alert">
