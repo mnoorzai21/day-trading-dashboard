@@ -97,6 +97,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
               <th>Chg%</th>
               <th>Volume</th>
               <th>RVol</th>
+              <th title="Change over the last 5 minutes">5m</th>
             </tr>
           </thead>
           <tbody>
@@ -115,6 +116,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
                 <td className="scanner-up">{formatChange(row.change_pct)}</td>
                 <td>{formatVolume(row.volume)}</td>
                 <td>{formatRvol(row.rvol)}</td>
+                <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>
               </tr>
             ))}
           </tbody>

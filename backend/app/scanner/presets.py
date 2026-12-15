@@ -21,12 +21,23 @@ FIVE_PILLARS = Preset(
     criteria=DEFAULT_CRITERIA,
 )
 
-MOVERS_10 = Preset(
-    id="movers-10",
-    name="10% movers",
-    description="$1-$20, up 10%+. Becomes the 10%-with-news alert.",
-    criteria=Criteria(min_price=Decimal(1), max_price=Decimal(
-        20), min_change_pct=Decimal(10)),
+# The 5 pillars at the START of a move: up only 10%, but tradable and moving fast right now.
+EARLY_MOVERS = Preset(
+    id="early-movers",
+    name="Early movers",
+    description=(
+        "$1-$20, up 10%+, RVol 5x+, 500K+ shares, spread 1% or less, up 2%+ in 5 min. "
+        "Float and today's news are added with the news source."
+    ),
+    criteria=Criteria(
+        min_price=Decimal(1),
+        max_price=Decimal(20),
+        min_change_pct=Decimal(10),
+        min_rvol=Decimal(5),
+        min_volume=500_000,
+        max_spread_pct=Decimal(1),
+        min_change_5m_pct=Decimal(2),
+    ),
 )
 
 GAPPERS = Preset(
@@ -41,4 +52,4 @@ GAPPERS = Preset(
     ),
 )
 
-PRESETS = (FIVE_PILLARS, MOVERS_10, GAPPERS)
+PRESETS = (FIVE_PILLARS, EARLY_MOVERS, GAPPERS)

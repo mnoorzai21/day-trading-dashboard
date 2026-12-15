@@ -53,3 +53,26 @@ def test_unset_criteria_do_not_filter() -> None:
     quotes = [quote("SLOW", "5.50", "5.00", 100, None)]
     assert [row.symbol for row in scan(
         quotes, Criteria(min_change_pct=Decimal(10)))] == ["SLOW"]
+
+
+def test_spread_is_a_percent_of_the_midpoint() -> None:
+    row = to_row(
+        Quote(
+            symbol="ABCD",
+            bid=Decimal("4.95"),
+            ask=Decimal("5.05"),
+            last=Decimal("5.00"),
+            previous_close=Decimal("4.00"),
+            volume=1000,
+            timestamp=NOW,
+        )
+    )
+    assert row is not None
+    assert row.spread_pct == Decimal("2.00")  # 0.10 / 5.00
+
+
+def test_five_minute_change_uses_the_earlier_price() -> None:
+    row = to_row(quote("ABCD", "6.50", "5.00", 6_000_000,
+                 1_000_000), price_5m_ago=Decimal("6.25"))
+    assert row is not None
+    assert row.change_5m_pct == Decimal("4.00")  # 0.25 / 6.25

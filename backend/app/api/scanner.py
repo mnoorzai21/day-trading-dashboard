@@ -20,6 +20,8 @@ class ScannerRowOut(BaseModel):
     change_pct: Decimal
     volume: int
     rvol: Decimal | None
+    spread_pct: Decimal | None = None
+    change_5m_pct: Decimal | None = None
 
 
 class ScannerResponse(BaseModel):

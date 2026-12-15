@@ -210,11 +210,16 @@ Findings from live tests (Dec 10, 2026):
   limiter, so the scanner can't starve the charts or the live feed.
 - **Engine:** `scan(quotes, criteria)` is a pure function. `Criteria` fields set to `None` don't
   filter, so every preset is data rather than code. Matches are sorted biggest gain first.
-- **Presets:** 5 Pillars (price $1–$20, up 20%+, RVol 5×+; the default), 10% movers ($1–$20,
-  up 10%+) and Pre-market gappers ($1–$20, up 10%+, 100K+ shares). Each sweep fetches the
-  quotes once and filters them with every preset, so presets cost no extra Schwab calls.
-  `GET /api/scanner?preset=<id>` returns one preset's matches; `GET /api/scanner/presets` lists
-  them. The panel remembers the last preset in `localStorage`.
+- **Presets:** 5 Pillars (price $1–$20, up 20%+, RVol 5×+; the default), Early movers (the same
+  pillars at the start of a move: up 10%+, plus 500K+ shares, a spread of 1% or less and up 2%+
+  in the last 5 minutes) and Pre-market gappers ($1–$20, up 10%+, 100K+ shares). Each sweep
+  fetches the quotes once and filters them with every preset, so presets cost no extra Schwab
+  calls. `GET /api/scanner?preset=<id>` returns one preset's matches; `GET /api/scanner/presets`
+  lists them. The panel remembers the last preset in `localStorage`.
+- **5-minute move:** the service keeps the last ~20 minutes of sweeps (40 at most) and compares
+  each stock's price with the newest sweep at least 5 minutes old. Early movers stays empty for
+  the first 5 minutes after the backend starts.
+- **Spread:** (ask − bid) as a percent of the midpoint, so the 1% rule is fair at every price.
 - **Scanner RVol:** today's volume ÷ the 10-day average daily volume from Schwab's quote
   response. It is a full-day ratio, so it runs low early in the session. The watchlist's
   time-of-day RVol needs stored history per symbol, which the scanner doesn't have for
