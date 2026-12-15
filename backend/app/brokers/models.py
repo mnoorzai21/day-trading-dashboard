@@ -85,6 +85,8 @@ class Quote(BrokerModel):
     last: Price | None = None
     previous_close: Price | None = None
     volume: int = Field(default=0, ge=0)
+    average_volume: int | None = Field(
+        default=None, ge=0)  # 10-day average daily volume
     timestamp: UtcDatetime
 
     @property

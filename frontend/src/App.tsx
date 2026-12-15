@@ -8,6 +8,7 @@ import { StatusBar } from './components/StatusBar'
 import { TimeAndSales } from './components/TimeAndSales'
 import { Watchlist } from './components/Watchlist'
 import { useHealth } from './hooks/useHealth'
+import { Scanner } from './components/Scanner'
 import { useLiveConfig } from './hooks/useLiveConfig'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
 import { pickRows } from './live/rows'
@@ -47,7 +48,11 @@ export default function App() {
               />
             </Panel>
           }
-          scanner={<Panel title="Scanner">Scanner arrives in Phase 4.</Panel>}
+          scanner={
+            <Panel title="Scanner">
+              <Scanner />
+            </Panel>
+          }
           level2={
             <Panel title="Level 2">
               <Level2 symbol={chartSymbol} />
