@@ -144,7 +144,9 @@ describe('Scanner', () => {
 
     expect(await screen.findByText('CN')).toHaveAttribute('title', 'China')
     expect(screen.queryByText('China')).not.toBeInTheDocument() // the name is only on hover
-    expect(screen.getByText('UCAR').closest('tr')).toHaveTextContent('—')
+    const ucarSymbol = screen.getByText('UCAR').closest('td')
+    expect(ucarSymbol?.querySelector('.country-code')).toBeNull() // unknown: just the symbol
+    expect(screen.getByText('CN').closest('td')).toHaveClass('scanner-symbol') // next to PPCB
   })
 
   it('shows the name of a country without a code', async () => {
