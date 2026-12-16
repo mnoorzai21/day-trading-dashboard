@@ -224,6 +224,9 @@ export function PriceChart({ bars, timeframe, viewKey, levels, indicators }: Pri
     const handles = handlesRef.current
     if (!handles || bars.length === 0 || zoomedKeyRef.current === viewKey) return
     zoomedKeyRef.current = viewKey
+    // A price axis dragged by hand stops auto-scaling and would stay on the previous
+    // symbol's prices, leaving the new candles off screen; turn auto-scale back on.
+    handles.candles.priceScale().applyOptions({ autoScale: true })
     const timeScale = handles.chart.timeScale()
     if (bars.length > VISIBLE_BARS) {
       timeScale.setVisibleLogicalRange({
