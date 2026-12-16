@@ -5,7 +5,7 @@ counts as a miss. Missing news counts only when the stock is up NO_NEWS_MIN_GAIN
 a move that big without news is worth a look.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from app.scanner.engine import Criteria, ScanRow, matches
@@ -73,3 +73,8 @@ def near_miss(row: ScanRow, criteria: Criteria) -> Miss | None:
     if len(found) == 1 and found[0].close:
         return found[0]
     return None
+
+
+def price_pillars_passed(row: ScanRow, criteria: Criteria) -> int:
+    """How many of the 4 price pillars (price, gain, RVol, float) a row passes."""
+    return 4 - len(misses(row, replace(criteria, news=None)))

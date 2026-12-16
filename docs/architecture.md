@@ -325,3 +325,14 @@ Findings from live tests (Dec 10, 2026):
   italic, with a "From Dec 15" tooltip (`levels_from`). The live feed replays the previous
   trading day's bars at startup, so this works even when the backend starts before the open.
 - **RVol:** empty ("–") until the current session has volume, instead of "0.00x".
+
+## Alerts
+
+- **Two kinds:** an **early mover** (a stock first enters Early movers with today's news) and
+  **news** (an article arrives, since the last sweep, for a stock passing 3+ of the 4 price
+  pillars).
+- **No noise:** once per (kind, symbol, trading day); the first sweep after startup only records
+  what's already there, so opening the app doesn't fire a burst.
+- **Delivery:** the backend keeps the last 200 alerts with increasing ids; the dashboard asks
+  `GET /api/alerts?after=<last id>` and shows only new ones. `latest_id` lets a new client start
+  from "now".
