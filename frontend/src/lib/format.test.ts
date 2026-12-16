@@ -4,6 +4,7 @@ import {
   formatPrice,
   formatRatio,
   formatSession,
+  formatShortDate,
   formatVolume,
   trendClass,
 } from './format'
@@ -44,5 +45,12 @@ describe('formatVolume', () => {
     expect(formatVolume(980_100)).toBe('980.1K')
     expect(formatVolume(1_500_000_000)).toBe('1.5B')
     expect(formatVolume(59)).toBe('59')
+  })
+})
+
+describe('formatShortDate', () => {
+  it('shows a trading date as month and day, in any time zone', () => {
+    expect(formatShortDate('2026-12-15')).toBe('Dec 15')
+    expect(formatShortDate('2026-01-02')).toBe('Jan 2')
   })
 })

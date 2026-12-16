@@ -42,8 +42,12 @@ async def prepare_metrics(
         tracker.volume_profile = VolumeProfile.from_bars(
             bar for bar in bars if trade_date(bar.start) < today
         )
+        # Replay the previous trading day too, so its VWAP and range can carry over
+        # (they're shown overnight and in pre-market, until today's regular session trades).
+        past_days = sorted({trade_date(bar.start) for bar in bars} - {today})
+        first_day = past_days[-1] if past_days else today
         tracker.seed_from_bars(
-            bar for bar in bars if trade_date(bar.start) == today)
+            bar for bar in bars if trade_date(bar.start) >= first_day)
 
 
 async def run_feed(

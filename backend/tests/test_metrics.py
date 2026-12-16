@@ -110,3 +110,45 @@ def test_engine_keeps_symbols_separate():
     m = engine.update(quote("5", 100, et(8, 10), symbol="TSLA"))
     assert m.symbol == "TSLA"
     assert m.high == Decimal(5)
+
+
+def _q(at: str, last: str, volume: int) -> Quote:
+    return Quote(
+        symbol="ABCD",
+        last=Decimal(last),
+        previous_close=Decimal("10.00"),
+        volume=volume,
+        timestamp=datetime.fromisoformat(at),
+    )
+
+
+def test_yesterdays_levels_carry_over_until_the_regular_session_trades() -> None:
+    tracker = MetricsTracker("ABCD")
+    tracker.update(_q("2026-12-15T15:00:00+00:00",
+                   "10.00", 1000))  # 10:00 AM ET
+    tracker.update(_q("2026-12-15T15:01:00+00:00",
+                   "11.00", 2000))  # +1,000 at 11.00
+
+    night = tracker.update(
+        _q("2026-12-16T02:00:00+00:00", "11.50", 0))  # 9:00 PM ET
+
+    assert night.trade_date == date(2026, 12, 16)
+    assert (night.vwap, night.high, night.low) == (
+        Decimal("11.00"), Decimal("11.00"), Decimal("10.00"))
+    assert night.levels_from == date(2026, 12, 15)
+    assert night.rvol is None  # no volume yet this session: "–", not "0.00x"
+
+
+def test_todays_levels_replace_yesterdays_once_the_regular_session_trades() -> None:
+    tracker = MetricsTracker("ABCD")
+    tracker.update(_q("2026-12-15T15:00:00+00:00", "10.00", 1000))
+    tracker.update(_q("2026-12-15T15:01:00+00:00", "11.00", 2000))
+    tracker.update(_q("2026-12-16T02:00:00+00:00", "11.50", 0))
+    # next day, 10:00 AM ET
+    tracker.update(_q("2026-12-16T15:00:00+00:00", "12.00", 100))
+
+    today = tracker.update(_q("2026-12-16T15:01:00+00:00", "13.00", 200))
+
+    assert (today.vwap, today.high, today.low) == (
+        Decimal("13.00"), Decimal("13.00"), Decimal("12.00"))
+    assert today.levels_from is None

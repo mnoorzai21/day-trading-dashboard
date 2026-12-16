@@ -305,3 +305,13 @@ Findings from live tests (Dec 10, 2026):
   3 days and splits its rows into today's news, then "Still running on older news". Only
   matched symbols get their headline text looked up. The panel's News column shows the
   article's age (green today, amber older) with the headline and source on hover.
+
+## Watchlist across the day
+
+- **Rollover at 8:00 PM ET:** overnight trading belongs to the next trading day, so the metrics
+  start fresh then (issue #14).
+- **Carry-over:** until the new day's regular session trades (overnight and pre-market), the
+  watchlist shows the previous trading day's regular-session VWAP, high and low, dimmed and
+  italic, with a "From Dec 15" tooltip (`levels_from`). The live feed replays the previous
+  trading day's bars at startup, so this works even when the backend starts before the open.
+- **RVol:** empty ("–") until the current session has volume, instead of "0.00x".

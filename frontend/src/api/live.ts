@@ -25,6 +25,7 @@ export interface SymbolMetrics {
   pre_market_high: string | null
   pre_market_low: string | null
   updated_at: string
+  levels_from?: string | null // e.g. "2026-12-15" when VWAP/HOD/LOD are a previous day's
 }
 
 export type LiveMessage =

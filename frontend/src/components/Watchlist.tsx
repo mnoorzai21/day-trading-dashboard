@@ -4,6 +4,7 @@ import {
   formatPrice,
   formatRatio,
   formatSession,
+  formatShortDate,
   formatVolume,
   trendClass,
 } from '../lib/format'
@@ -12,6 +13,11 @@ import type { LiveRow, LiveRows } from '../live/rows'
 function WatchlistRow({ row }: { row: LiveRow }) {
   const m = row.metrics
   const flash = row.direction ? `flash-${row.direction}` : ''
+  // Before today's regular session (overnight, pre-market), VWAP/HOD/LOD are the previous day's
+  const carried = m.levels_from ? 'carried' : ''
+  const carriedTitle = m.levels_from
+    ? `From ${formatShortDate(m.levels_from)} (today's regular session hasn't opened yet)`
+    : undefined
 
   return (
     <tr>
@@ -21,12 +27,18 @@ function WatchlistRow({ row }: { row: LiveRow }) {
         {formatPrice(m.last)}
       </td>
       <td className={`num ${trendClass(m.change_pct)}`}>{formatPercent(m.change_pct)}</td>
-      <td className="num">{formatPrice(m.vwap)}</td>
-      <td className={`num ${trendClass(m.vwap_distance_pct)}`}>
+      <td className={`num ${carried}`} title={carriedTitle}>
+        {formatPrice(m.vwap)}
+      </td>
+      <td className={`num ${trendClass(m.vwap_distance_pct)} ${carried}`} title={carriedTitle}>
         {formatPercent(m.vwap_distance_pct)}
       </td>
-      <td className="num">{formatPrice(m.high)}</td>
-      <td className="num">{formatPrice(m.low)}</td>
+      <td className={`num ${carried}`} title={carriedTitle}>
+        {formatPrice(m.high)}
+      </td>
+      <td className={`num ${carried}`} title={carriedTitle}>
+        {formatPrice(m.low)}
+      </td>
       <td className="num">{formatRatio(m.rvol)}</td>
       <td className="num">{formatVolume(m.session_volume)}</td>
       <td>{formatSession(m.session)}</td>

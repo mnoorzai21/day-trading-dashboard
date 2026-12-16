@@ -723,3 +723,10 @@ body {
 .scanner-table td {
   padding: 4px 5px;
 }
+
+/* Watchlist: VWAP/HOD/LOD carried over from the previous day (before 9:30 AM ET). */
+.watchlist td.carried {
+  opacity: 0.55;
+  font-style: italic;
+  cursor: help;
+}
