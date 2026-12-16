@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import type { ScannerSnapshot } from '../api/scanner'
+import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
 import { formatChange, formatRvol, formatVolume } from '../lib/scanner'
 
 const DEFAULT_PRESET = 'five-pillars'
+const MOMENTUM_PRESET = 'early-movers' // the only preset with a 5-minute rule
 const STORAGE_KEY = 'scanner:preset'
 
 function loadPreset(): string {
@@ -59,7 +60,13 @@ export function Scanner({ selected, onSelect }: ScannerProps) {
           {description && <span className="scanner-note">{description}</span>}
         </div>
       )}
-      <ScannerBody snapshot={snapshot} offline={offline} selected={selected} onSelect={onSelect} />
+      <ScannerBody
+        snapshot={snapshot}
+        offline={offline}
+        selected={selected}
+        onSelect={onSelect}
+        showMomentum={preset === MOMENTUM_PRESET}
+      />
     </div>
   )
 }
@@ -67,9 +74,10 @@ export function Scanner({ selected, onSelect }: ScannerProps) {
 interface ScannerBodyProps extends ScannerProps {
   snapshot: ScannerSnapshot | null
   offline: boolean
+  showMomentum: boolean // the 5m column, only where a preset uses it
 }
 
-function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps) {
+function ScannerBody({ snapshot, offline, selected, onSelect, showMomentum }: ScannerBodyProps) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
   }
@@ -97,9 +105,9 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
               <th>Chg%</th>
               <th>Volume</th>
               <th>RVol</th>
-              <th title="Change over the last 5 minutes">5m</th>
+              {showMomentum && <th title="Change over the last 5 minutes">5m</th>}
               <th>Float</th>
-              <th>Country</th>
+              <th title="Headquarters country">HQ</th>
             </tr>
           </thead>
           <tbody>
@@ -118,7 +126,9 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
                 <td className="scanner-up">{formatChange(row.change_pct)}</td>
                 <td>{formatVolume(row.volume)}</td>
                 <td>{formatRvol(row.rvol)}</td>
-                <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>
+                {showMomentum && (
+                  <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>
+                )}
                 <td>
                   {typeof row.float_shares === 'number' ? (
                     formatVolume(row.float_shares)
@@ -129,14 +139,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
                   )}
                 </td>
                 <td className="scanner-country">
-                  {row.country ? (
-                    <>
-                      {row.country_code && <span className="country-code">{row.country_code}</span>}
-                      {row.country}
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                  <Country row={row} />
                 </td>
               </tr>
             ))}
@@ -144,5 +147,22 @@ function ScannerBody({ snapshot, offline, selected, onSelect }: ScannerBodyProps
         </table>
       )}
     </>
+  )
+}
+
+/** The code badge with the full name on hover; a country without a code shows its name. */
+function Country({ row }: { row: ScannerRow }) {
+  if (!row.country) return <>—</>
+  if (row.country_code) {
+    return (
+      <span className="country-code" title={row.country}>
+        {row.country_code}
+      </span>
+    )
+  }
+  return (
+    <span className="country-name" title={row.country}>
+      {row.country}
+    </span>
   )
 }
