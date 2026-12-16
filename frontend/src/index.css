@@ -707,3 +707,19 @@ body {
   text-transform: uppercase;
   color: var(--text-muted);
 }
+
+/* The country badge sits right after the symbol. */
+.scanner-symbol {
+  white-space: nowrap;
+}
+
+.scanner-symbol .country-code,
+.scanner-symbol .country-name {
+  margin: 0 0 0 5px;
+}
+
+/* Slightly tighter cells, so the table fits the panel without a scrollbar. */
+.scanner-table th,
+.scanner-table td {
+  padding: 4px 5px;
+}

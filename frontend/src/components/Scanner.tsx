@@ -89,7 +89,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: Sca
   // Early movers: today's news on top, then stocks still running on 1-3 day old news
   const fresh = earlyMovers ? rows.filter((row) => row.fresh_news) : rows
   const older = earlyMovers ? rows.filter((row) => !row.fresh_news) : []
-  const columns = earlyMovers ? 9 : 8
+  const columns = earlyMovers ? 8 : 7
   const rowProps = { selected, onSelect, showMomentum: earlyMovers }
 
   return (
@@ -106,14 +106,13 @@ function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: Sca
         <table className="scanner-table">
           <thead>
             <tr>
-              <th>Symbol</th>
+              <th title="Symbol and headquarters country">Symbol</th>
               <th>Last</th>
               <th>Chg%</th>
               <th>Volume</th>
               <th>RVol</th>
               {earlyMovers && <th title="Change over the last 5 minutes">5m</th>}
               <th>Float</th>
-              <th title="Headquarters country">HQ</th>
               <th title="Age of the newest article (hover for the headline)">News</th>
             </tr>
           </thead>
@@ -151,6 +150,7 @@ function Row({ row, selected, onSelect, showMomentum }: RowProps) {
         <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
           {row.symbol}
         </button>
+        <Country row={row} />
       </td>
       <td>{row.last}</td>
       <td className="scanner-up">{formatChange(row.change_pct)}</td>
@@ -166,9 +166,6 @@ function Row({ row, selected, onSelect, showMomentum }: RowProps) {
           </span>
         )}
       </td>
-      <td className="scanner-country">
-        <Country row={row} />
-      </td>
       <td>
         <News row={row} />
       </td>
@@ -176,9 +173,9 @@ function Row({ row, selected, onSelect, showMomentum }: RowProps) {
   )
 }
 
-/** The code badge with the full name on hover; a country without a code shows its name. */
+/** Next to the symbol: the code badge (full name on hover), a short name, or nothing yet. */
 function Country({ row }: { row: ScannerRow }) {
-  if (!row.country) return <>—</>
+  if (!row.country) return null
   if (row.country_code) {
     return (
       <span className="country-code" title={row.country}>
