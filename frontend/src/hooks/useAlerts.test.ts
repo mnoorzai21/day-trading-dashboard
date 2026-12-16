@@ -36,6 +36,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -85,5 +86,21 @@ describe('useAlerts', () => {
     expect(FakeNotification.requestPermission).toHaveBeenCalled()
     expect(result.current.permission).toBe('granted')
     FakeNotification.permission = 'granted'
+  })
+
+  it('lists every alert but only announces the checked kinds', async () => {
+    localStorage.setItem('alerts:kinds', JSON.stringify({ early_mover: false }))
+    answers(
+      { latest_id: 0, alerts: [] },
+      { latest_id: 2, alerts: [alert(1, 'EARLY'), { ...alert(2, 'STAR'), kind: 'five_pillars' }] },
+    )
+    const { result } = renderHook(() => useAlerts())
+
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    await act(() => vi.advanceTimersByTimeAsync(ALERTS_POLL_MS))
+
+    expect(result.current.alerts.map((a) => a.symbol)).toEqual(['STAR', 'EARLY'])
+    expect(shown.map((n) => n.title)).toEqual(['STAR early mover +13.00%']) // only the checked kind
+    expect(result.current.kinds).toEqual({ five_pillars: true, early_mover: false })
   })
 })

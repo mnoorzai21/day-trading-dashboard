@@ -912,3 +912,24 @@ a.news-headline:hover {
 .catalyst.neutral {
   color: var(--text-muted);
 }
+
+.alert-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.alert-kinds label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.alert-kind.five_pillars {
+  color: #facc15; /* gold, like the star */
+}

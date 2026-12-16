@@ -16,75 +16,108 @@ def _row(symbol: str, fresh: bool = True) -> ScanRow:
     return ScanRow(
         symbol=symbol,
         last=Decimal("5.65"),
-        change_pct=Decimal("13.00"),
+        change_pct=Decimal("30.00"),
         volume=7_000_000,
         rvol=Decimal("7.00"),
         change_5m_pct=Decimal("2.73"),
-        news_at=NOW - timedelta(minutes=8),
+        float_shares=4_800_000,
+        news_at=NOW - timedelta(minutes=6),
         fresh_news=fresh,
     )
 
 
-def _article(symbol: str) -> NewsItem:
-    return NewsItem(1, f"{symbol} Announces Deal", "benzinga", None, NOW, (symbol,))
+def _article(symbol: str, headline: str = "Receives FDA Clearance", minutes_ago: int = 6) -> NewsItem:
+    return NewsItem(
+        1, f"{symbol} {headline}", "benzinga", None, NOW -
+        timedelta(minutes=minutes_ago), (symbol,)
+    )
+
+
+def _primed() -> AlertCenter:
+    center = AlertCenter()
+    center.update(NOW, [], [], {})
+    return center
 
 
 def test_the_first_sweep_only_remembers_what_is_there() -> None:
     center = AlertCenter()
 
-    assert center.update(NOW, [_row("OLD")], [], {}) == []
+    assert center.update(NOW, [_row("OLD")], [_row("OLD")], {
+                         "OLD": _article("OLD")}) == []
     assert center.latest_id == 0
 
 
-def test_a_new_early_mover_alerts_once() -> None:
-    center = AlertCenter()
-    center.update(NOW, [_row("OLD")], [], {})
+def test_an_early_mover_alerts_once_with_its_catalyst() -> None:
+    center = _primed()
 
-    [alert] = center.update(
-        NOW + timedelta(seconds=30), [_row("OLD"),
-                                      _row("NEW")], [], {"NEW": _article("NEW")}
-    )
-    again = center.update(NOW + timedelta(seconds=60), [_row("NEW")], [], {})
+    [alert] = center.update(NOW, [_row("NEW")], [], {"NEW": _article("NEW")})
+    again = center.update(NOW + timedelta(minutes=1),
+                          [_row("NEW")], [], {"NEW": _article("NEW")})
 
-    assert (alert.id, alert.kind, alert.symbol) == (1, "early_mover", "NEW")
-    assert alert.title == "NEW early mover +13.00%"
-    assert alert.body == "Up 2.73% in 5 min · RVol 7.00x · NEW Announces Deal"
-    assert again == []  # once per stock per day
+    assert (alert.kind, alert.title) == (
+        "early_mover", "🟢 NEW early mover +30.00%")
+    assert alert.body == "Up 2.73% in 5 min · RVol 7.00x · news 6m ago · [FDA] NEW Receives FDA Clearance"
+    assert again == []
 
 
-def test_older_news_early_movers_do_not_alert() -> None:
-    center = AlertCenter()
-    center.update(NOW, [], [], {})
+def test_five_pillars_alerts_with_fresh_news() -> None:
+    center = _primed()
 
-    assert center.update(NOW, [_row("OLDNEWS", fresh=False)], [], {}) == []
+    [alert] = center.update(NOW, [], [_row("SKIL")], {
+                            "SKIL": _article("SKIL")})
+
+    assert (alert.kind, alert.title) == (
+        "five_pillars", "⭐ SKIL 5 Pillars +30.00%")
+    assert alert.body.startswith(
+        "Float 4.8M · RVol 7.00x · news 6m ago · [FDA]")
+
+
+def test_five_pillars_waits_for_news_under_an_hour_old() -> None:
+    center = _primed()
+    old = {"SKIL": _article("SKIL", minutes_ago=120)}
+
+    assert center.update(NOW, [], [_row("SKIL")], old) == []
+    fresh = center.update(NOW, [], [_row("SKIL")], {
+                          "SKIL": _article("SKIL", minutes_ago=2)})
+
+    assert [alert.symbol for alert in fresh] == [
+        "SKIL"]  # new news later still alerts
+
+
+def test_negative_news_never_alerts() -> None:
+    center = _primed()
+    offering = {"ABCD": _article(
+        "ABCD", "Announces Pricing of $5 Million Public Offering")}
+
+    assert center.update(NOW, [_row("ABCD")], [_row("ABCD")], offering) == []
+
+
+def test_both_alerts_can_fire_for_the_same_stock() -> None:
+    center = _primed()
+
+    created = center.update(NOW, [_row("PPCB")], [_row("PPCB")], {
+                            "PPCB": _article("PPCB")})
+
+    assert [alert.kind for alert in created] == ["early_mover", "five_pillars"]
 
 
 def test_the_same_stock_can_alert_again_the_next_day() -> None:
-    center = AlertCenter()
-    center.update(NOW, [], [], {})
-    center.update(NOW, [_row("NEW")], [], {})
+    center = _primed()
+    news = {"NEW": _article("NEW")}
+    center.update(NOW, [_row("NEW")], [], news)
 
-    tomorrow = center.update(NOW + timedelta(days=1), [_row("NEW")], [], {})
+    # 6 min before tomorrow
+    tomorrow_news = {"NEW": _article("NEW", minutes_ago=6 - 24 * 60)}
+    tomorrow = center.update(NOW + timedelta(days=1),
+                             [_row("NEW")], [], tomorrow_news)
 
     assert [alert.symbol for alert in tomorrow] == ["NEW"]
 
 
-def test_news_alerts_are_separate_from_early_mover_alerts() -> None:
-    center = AlertCenter()
-    center.update(NOW, [], [], {})
-
-    created = center.update(NOW, [_row("PPCB")], [
-                            (_row("PPCB"), _article("PPCB"))], {})
-
-    assert [(a.kind, a.symbol) for a in created] == [
-        ("early_mover", "PPCB"), ("news", "PPCB")]
-    assert created[1].body == "PPCB Announces Deal"
-
-
 def test_api_returns_alerts_after_an_id() -> None:
-    center = AlertCenter()
-    center.update(NOW, [], [], {})
-    center.update(NOW, [_row("AAA"), _row("BBB")], [], {})
+    center = _primed()
+    news = {"AAA": _article("AAA"), "BBB": _article("BBB")}
+    center.update(NOW, [_row("AAA"), _row("BBB")], [], news)
 
     class Scanner:
         alerts = center

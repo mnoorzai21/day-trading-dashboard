@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchAlerts, type Alert } from '../api/alerts'
+import { fetchAlerts, type Alert, type AlertKind } from '../api/alerts'
 import {
   notificationPermission,
   playChime,
@@ -11,25 +11,51 @@ import {
 
 export const ALERTS_POLL_MS = 5000
 const KEEP = 20 // alerts shown in the list
+const KINDS_KEY = 'alerts:kinds'
+
+export type AlertKinds = Record<AlertKind, boolean>
+const ALL_ON: AlertKinds = { five_pillars: true, early_mover: true }
+
+function loadKinds(): AlertKinds {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KINDS_KEY) ?? 'null')
+    return typeof saved === 'object' && saved !== null ? { ...ALL_ON, ...saved } : ALL_ON
+  } catch {
+    return ALL_ON
+  }
+}
+
+function saveKinds(kinds: AlertKinds) {
+  try {
+    localStorage.setItem(KINDS_KEY, JSON.stringify(kinds))
+  } catch {
+    // storage blocked: the choice lasts for this visit only
+  }
+}
 
 export interface AlertsState {
-  alerts: Alert[] // newest first
+  alerts: Alert[] // newest first (every kind is listed)
   unseen: number // arrived since the Alerts tab was last opened
   permission: Permission
+  kinds: AlertKinds // which kinds chime and pop up
+  toggle: (kind: AlertKind) => void
   enable: () => Promise<void> // call from a click: unlocks sound, asks for notifications
   markSeen: () => void
   test: () => void // a fake alert, to check sound and notifications work
 }
 
-/** Polls for new alerts; each one chimes and shows a desktop notification. */
+/** Polls for new alerts; checked kinds chime and show a desktop notification. */
 export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [unseen, setUnseen] = useState(0)
   const [permission, setPermission] = useState<Permission>(notificationPermission)
-  // The latest callback, without restarting the polling when it changes
+  const [kinds, setKinds] = useState<AlertKinds>(loadKinds)
+  // The latest callback and choices, without restarting the polling when they change
   const onOpenRef = useRef(onOpen)
+  const kindsRef = useRef(kinds)
   useEffect(() => {
     onOpenRef.current = onOpen
+    kindsRef.current = kinds
   })
 
   useEffect(() => {
@@ -38,8 +64,10 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
     let after: number | null = null // null until the first answer: then start from "now"
 
     function announce(fresh: Alert[]) {
+      const wanted = fresh.filter((alert) => kindsRef.current[alert.kind])
+      if (wanted.length === 0) return
       playChime()
-      for (const alert of fresh) {
+      for (const alert of wanted) {
         showNotification(alert.title, alert.body, () => onOpenRef.current?.(alert.symbol))
       }
     }
@@ -75,10 +103,27 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
     setPermission(await requestNotifications())
   }
 
+  function toggle(kind: AlertKind) {
+    setKinds((current) => {
+      const next = { ...current, [kind]: !current[kind] }
+      saveKinds(next)
+      return next
+    })
+  }
+
   function test() {
     playChime()
     showNotification('Test alert', 'Sound and desktop notifications are working.', () => {})
   }
 
-  return { alerts, unseen, permission, enable, markSeen: () => setUnseen(0), test }
+  return {
+    alerts,
+    unseen,
+    permission,
+    kinds,
+    toggle,
+    enable,
+    markSeen: () => setUnseen(0),
+    test,
+  }
 }
