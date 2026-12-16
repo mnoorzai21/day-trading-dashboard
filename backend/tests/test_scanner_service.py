@@ -264,3 +264,20 @@ async def test_five_pillars_lists_near_misses(db_file: Path) -> None:
     # gappers doesn't ask for near misses
     assert service.near_misses["gappers"] == []
     assert "AAA" in service.headlines  # near misses get headlines too
+
+
+@pytest.mark.asyncio
+async def test_news_arriving_for_a_3_pillar_stock_raises_an_alert(db_file: Path) -> None:
+    times = iter([NOW, NOW + timedelta(minutes=1)])
+    service = _service(db_file, clock=lambda: next(times))
+    # +30%, RVol 3 (misses RVol): 3 pillars
+    quote = _quote("AAA", "6.50", "5.00", 3_000_000)
+    await service.sweep(FakeQuotes({"AAA": quote}))  # first sweep: no news yet
+
+    # published 30 s after the first sweep
+    NewsStore(db_file).save([_news(1, "AAA", -0.5)])
+    await service.sweep(FakeQuotes({"AAA": quote}))
+
+    [alert] = service.alerts.after(0)
+    assert (alert.kind, alert.symbol, alert.body) == (
+        "news", "AAA", "AAA news")

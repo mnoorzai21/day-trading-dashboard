@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import __version__
+from app.api.alerts import router as alerts_router
 from app.api.bars import router as bars_router
 from app.api.live import router as live_router
 from app.api.news import router as news_router
@@ -67,6 +68,7 @@ def create_app(
     app.include_router(bars_router)
     app.include_router(scanner_router)
     app.include_router(news_router)
+    app.include_router(alerts_router)
     return app
 
 
