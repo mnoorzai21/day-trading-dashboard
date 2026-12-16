@@ -1,5 +1,9 @@
 """Turns scanner sweeps into alerts, without noise.
 
+Two alerts, both skipping negative news (offerings, dilution, reverse splits...):
+- early_mover: a stock first enters Early movers, with today's news.
+- five_pillars: a stock passes all 5 pillars, with news at most FRESH_NEWS old.
+
 - Once per stock, alert kind and trading day.
 - The first sweep after startup only records what's already there, so opening the app
   doesn't fire a burst of alerts for stocks that were already moving.
@@ -9,14 +13,18 @@
 from collections import deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from app.market.sessions import trade_date
+from app.news.catalyst import classify
 from app.news.models import NewsItem
 from app.scanner.engine import ScanRow
 
-AlertKind = Literal["early_mover", "news"]
+AlertKind = Literal["early_mover", "five_pillars"]
+
+# the 5 Pillars alert needs news at most this old
+FRESH_NEWS = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -24,9 +32,25 @@ class Alert:
     id: int
     kind: AlertKind
     symbol: str
-    title: str  # e.g. "SPWH early mover +12.40%"
-    body: str  # e.g. "Up 2.73% in 5 min · RVol 6.20x · Announces strategic review"
+    title: str  # e.g. "⭐ SKIL 5 Pillars +99.44%"
+    body: str  # e.g. "Float 4.8M · RVol 314.00x · news 6m ago · [FDA] ..."
     created_at: datetime
+
+
+def _not_negative(article: NewsItem | None) -> bool:
+    """There is an article, and it isn't negative news (offering, reverse split...)."""
+    return article is not None and classify(article.headline).tone != "negative"
+
+
+def _news_line(article: NewsItem, now: datetime) -> str:
+    minutes = max(0, int((now - article.created_at).total_seconds() // 60))
+    catalyst = classify(article.headline)
+    tag = f"[{catalyst.kind}] " if catalyst.kind != "Other" else ""
+    return f"news {minutes}m ago · {tag}{article.headline}"
+
+
+def _shares(count: int | None) -> str:
+    return "?" if count is None else f"{count / 1_000_000:.1f}M"
 
 
 class AlertCenter:
@@ -50,7 +74,7 @@ class AlertCenter:
         self,
         now: datetime,
         early_movers: Iterable[ScanRow],
-        news: Iterable[tuple[ScanRow, NewsItem]],
+        five_pillars: Iterable[ScanRow],
         headlines: Mapping[str, NewsItem],
     ) -> list[Alert]:
         """Record one sweep. Returns the alerts it created (none on the first sweep)."""
@@ -58,25 +82,35 @@ class AlertCenter:
         created: list[Alert] = []
 
         for row in early_movers:
-            if not row.fresh_news:
-                continue  # the alert needs today's news; older news is the quiet second tier
             article = headlines.get(row.symbol)
+            if not row.fresh_news or article is None or not _not_negative(article):
+                continue
             parts = [
                 f"Up {row.change_5m_pct}% in 5 min" if row.change_5m_pct is not None else None,
                 f"RVol {row.rvol}x" if row.rvol is not None else None,
-                article.headline if article else None,
+                _news_line(article, now),
             ]
             self._add(
                 created, "early_mover", row.symbol, day, now,
-                title=f"{row.symbol} early mover +{row.change_pct}%",
+                title=f"🟢 {row.symbol} early mover +{row.change_pct}%",
                 body=" · ".join(part for part in parts if part),
             )
 
-        for row, article in news:
+        for row in five_pillars:
+            article = headlines.get(row.symbol)
+            if article is None or not _not_negative(article):
+                continue
+            if now - article.created_at > FRESH_NEWS:
+                continue  # not recorded: fresh news later today can still alert
+            parts = [
+                f"Float {_shares(row.float_shares)}",
+                f"RVol {row.rvol}x" if row.rvol is not None else None,
+                _news_line(article, now),
+            ]
             self._add(
-                created, "news", row.symbol, day, now,
-                title=f"{row.symbol} news (+{row.change_pct}%)",
-                body=article.headline,
+                created, "five_pillars", row.symbol, day, now,
+                title=f"⭐ {row.symbol} 5 Pillars +{row.change_pct}%",
+                body=" · ".join(part for part in parts if part),
             )
 
         if not self._primed:

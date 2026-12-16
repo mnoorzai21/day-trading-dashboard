@@ -15,7 +15,7 @@ from app.brokers.models import Quote
 from app.news.freshness import news_day_start
 from app.news.models import NewsItem
 from app.scanner.engine import ScanRow, build_rows, by_gain, matches
-from app.scanner.near_miss import Miss, near_miss, price_pillars_passed
+from app.scanner.near_miss import Miss, near_miss
 from app.scanner.presets import EARLY_MOVERS, FIVE_PILLARS, PRESETS, Preset
 from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatStore
@@ -77,8 +77,6 @@ class ScannerService:
         # Recent sweeps' last prices, oldest first: about 20 minutes at one sweep per 30 s
         self._history: deque[tuple[datetime,
                                    dict[str, Decimal]]] = deque(maxlen=40)
-        # to spot news that arrived since then
-        self._last_sweep_at: datetime | None = None
         self.alerts = alerts or AlertCenter()
 
         self.presets = tuple(presets)
@@ -111,7 +109,8 @@ class ScannerService:
         return list(dict.fromkeys(symbols))
 
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
-        """Quote every stored ticker once, filter with each preset, add countries and headlines."""
+        """Quote every stored ticker once, filter with each preset, add countries and headlines,
+        then check for alerts."""
         symbols = self._store.symbols()
         quotes: list[Quote] = []
         for start in range(0, len(symbols), self._batch_size):
@@ -142,27 +141,11 @@ class ScannerService:
         self.alerts.update(
             now,
             early_movers=self.results.get(EARLY_MOVERS.id, []),
-            news=self._news_alerts(rows, today_start),
+            five_pillars=self.results.get(FIVE_PILLARS.id, []),
             headlines=self.headlines,
         )
-        self._last_sweep_at = now
         return self.results
-    def _news_alerts(self, rows: list[ScanRow], today_start: datetime) -> list[tuple[ScanRow, NewsItem]]:
-        """Stocks whose news arrived since the last sweep and that pass 3+ price pillars."""
-        found: list[tuple[ScanRow, NewsItem]] = []
-        for row in rows:
-            arrived = row.news_at is not None and (
-                self._last_sweep_at is None or row.news_at > self._last_sweep_at
-            )
-            if not (row.fresh_news and arrived):
-                continue
-            if price_pillars_passed(row, FIVE_PILLARS.criteria) < 3:
-                continue
-            articles = self._news.for_symbol(row.symbol, today_start, limit=1)
-            if articles:
-                found.append((row, articles[0]))
-        return found
-    
+
     @staticmethod
     def _near_misses(rows: list[ScanRow], preset: Preset) -> list[tuple[ScanRow, Miss]]:
         """A preset's near misses, biggest gainers first (only presets that ask for them)."""

@@ -89,7 +89,7 @@ describe('NewsPanel', () => {
       alerts: [
         {
           id: 7,
-          kind: 'news',
+          kind: 'five_pillars',
           symbol: 'PPCB',
           title: 'PPCB news (+31.00%)',
           body: 'PPCB Announces FDA Clearance',
@@ -101,6 +101,8 @@ describe('NewsPanel', () => {
       enable,
       markSeen: vi.fn(),
       test: vi.fn(),
+      kinds: { five_pillars: true, early_mover: true },
+      toggle: vi.fn(),
     }
     render(<NewsPanel symbol="SPWH" onSelect={onSelect} alerts={alerts} />)
 

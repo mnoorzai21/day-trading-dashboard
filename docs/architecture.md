@@ -334,9 +334,13 @@ Findings from live tests (Dec 10, 2026):
 
 ## Alerts
 
-- **Two kinds:** an **early mover** (a stock first enters Early movers with today's news) and
-  **news** (an article arrives, since the last sweep, for a stock passing 3+ of the 4 price
-  pillars).
+- **Two kinds:** **🟢 Early mover**, when a stock first enters Early movers with today's news,
+  and **⭐ 5 Pillars**, when a stock passes all 5 pillars with news at most 60 minutes old. Both
+  skip negative news (the catalyst classifier). A 5 Pillars stock with older news isn't
+  recorded, so fresh news later that day still alerts. (The earlier "news on a 3-pillar stock"
+  alert was removed for simplicity.)
+- **Checkboxes:** the Alerts tab has one checkbox per kind (saved in `localStorage`); every alert
+  is listed, but only checked kinds chime and pop up.
 - **No noise:** once per (kind, symbol, trading day); the first sweep after startup only records
   what's already there, so opening the app doesn't fire a burst.
 - **Delivery:** the backend keeps the last 200 alerts with increasing ids; the dashboard asks

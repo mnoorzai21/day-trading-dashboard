@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Alert } from '../api/alerts'
+import { ALERT_KINDS, type Alert } from '../api/alerts'
 import type { NewsFeed, NewsItem } from '../api/news'
 import type { AlertsState } from '../hooks/useAlerts'
 import { useNews } from '../hooks/useNews'
@@ -155,6 +155,19 @@ function AlertList({
   return (
     <>
       <EnableAlerts state={state} />
+      <div className="alert-kinds">
+        <span>Alert me for:</span>
+        {ALERT_KINDS.map(({ kind, label }) => (
+          <label key={kind}>
+            <input
+              type="checkbox"
+              checked={state.kinds[kind]}
+              onChange={() => state.toggle(kind)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
       {state.alerts.length === 0 ? (
         <p className="news-note">
           No alerts yet. They appear when a stock first enters Early movers with today&apos;s news,
@@ -209,7 +222,7 @@ function AlertRow({ alert, onSelect }: { alert: Alert; onSelect?: (symbol: strin
         <strong>{alert.title}</strong> {alert.body}
       </span>
       <span className={`alert-kind ${alert.kind}`}>
-        {alert.kind === 'news' ? 'News' : 'Early mover'}
+        {alert.kind === 'five_pillars' ? '⭐ 5 Pillars' : '🟢 Early mover'}
       </span>
     </li>
   )
