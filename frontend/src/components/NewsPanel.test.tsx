@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NewsFeed } from '../api/news'
+import type { AlertsState } from '../hooks/useAlerts'
 import { NewsPanel } from './NewsPanel'
 
 const FEED: NewsFeed = {
@@ -78,5 +79,38 @@ describe('NewsPanel', () => {
     serve({ status: 'ok' })
     render(<NewsPanel symbol="SPWH" />)
     expect(await screen.findByText('News offline.')).toBeInTheDocument()
+  })
+
+  it('shows alerts in their own tab, with the enable button and a chartable symbol', async () => {
+    serve(FEED)
+    const enable = vi.fn(async () => {})
+    const onSelect = vi.fn()
+    const alerts: AlertsState = {
+      alerts: [
+        {
+          id: 7,
+          kind: 'news',
+          symbol: 'PPCB',
+          title: 'PPCB news (+31.00%)',
+          body: 'PPCB Announces FDA Clearance',
+          created_at: new Date().toISOString(),
+        },
+      ],
+      unseen: 1,
+      permission: 'default',
+      enable,
+      markSeen: vi.fn(),
+      test: vi.fn(),
+    }
+    render(<NewsPanel symbol="SPWH" onSelect={onSelect} alerts={alerts} />)
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Alerts (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: /Enable alerts/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'PPCB' }))
+
+    expect(alerts.markSeen).toHaveBeenCalled()
+    expect(enable).toHaveBeenCalled()
+    expect(onSelect).toHaveBeenCalledWith('PPCB')
+    expect(screen.getByText('PPCB news (+31.00%)')).toBeInTheDocument()
   })
 })

@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import type { Alert } from '../api/alerts'
 import type { NewsFeed, NewsItem } from '../api/news'
+import type { AlertsState } from '../hooks/useAlerts'
 import { useNews } from '../hooks/useNews'
 import { formatNewsTime } from '../lib/format'
 
-type Tab = 'symbol' | 'market'
+type Tab = 'symbol' | 'market' | 'alerts'
 
 const STATUS_LABELS: Record<string, string> = {
   streaming: 'Live',
@@ -16,11 +18,17 @@ const STATUS_LABELS: Record<string, string> = {
 interface NewsPanelProps {
   symbol: string // the chart's symbol
   onSelect?: (symbol: string) => void // chart a symbol from its badge
+  alerts?: AlertsState // adds the Alerts tab
 }
 
-export function NewsPanel({ symbol, onSelect }: NewsPanelProps) {
+export function NewsPanel({ symbol, onSelect, alerts }: NewsPanelProps) {
   const [tab, setTab] = useState<Tab>('symbol')
   const { feed, offline } = useNews(tab === 'symbol' ? symbol : null)
+
+  function open(next: Tab) {
+    setTab(next)
+    if (next === 'alerts') alerts?.markSeen()
+  }
 
   return (
     <div className="news">
@@ -29,7 +37,7 @@ export function NewsPanel({ symbol, onSelect }: NewsPanelProps) {
           type="button"
           role="tab"
           aria-selected={tab === 'symbol'}
-          onClick={() => setTab('symbol')}
+          onClick={() => open('symbol')}
         >
           {symbol}
         </button>
@@ -37,13 +45,27 @@ export function NewsPanel({ symbol, onSelect }: NewsPanelProps) {
           type="button"
           role="tab"
           aria-selected={tab === 'market'}
-          onClick={() => setTab('market')}
+          onClick={() => open('market')}
         >
           Market
         </button>
-        <NewsStatusLabel feed={feed} offline={offline} />
+        {alerts && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'alerts'}
+            onClick={() => open('alerts')}
+          >
+            Alerts{alerts.unseen > 0 && tab !== 'alerts' ? ` (${alerts.unseen})` : ''}
+          </button>
+        )}
+        {tab !== 'alerts' && <NewsStatusLabel feed={feed} offline={offline} />}
       </div>
-      <NewsList feed={feed} offline={offline} tab={tab} symbol={symbol} onSelect={onSelect} />
+      {tab === 'alerts' && alerts ? (
+        <AlertList state={alerts} onSelect={onSelect} />
+      ) : (
+        <NewsList feed={feed} offline={offline} tab={tab} symbol={symbol} onSelect={onSelect} />
+      )}
     </div>
   )
 }
@@ -82,6 +104,19 @@ function NewsList({ feed, offline, tab, symbol, onSelect }: NewsListProps) {
   )
 }
 
+function SymbolBadge({ symbol, onSelect }: { symbol: string; onSelect?: (s: string) => void }) {
+  return (
+    <button
+      type="button"
+      className="news-symbol"
+      title={`Chart ${symbol}`}
+      onClick={() => onSelect?.(symbol)}
+    >
+      {symbol}
+    </button>
+  )
+}
+
 function NewsRow({ item, onSelect }: { item: NewsItem; onSelect?: (symbol: string) => void }) {
   return (
     <li className="news-item">
@@ -90,15 +125,7 @@ function NewsRow({ item, onSelect }: { item: NewsItem; onSelect?: (symbol: strin
       </time>
       <span className="news-symbols">
         {item.symbols.slice(0, 3).map((s) => (
-          <button
-            key={s}
-            type="button"
-            className="news-symbol"
-            title={`Chart ${s}`}
-            onClick={() => onSelect?.(s)}
-          >
-            {s}
-          </button>
+          <SymbolBadge key={s} symbol={s} onSelect={onSelect} />
         ))}
       </span>
       {item.url ? (
@@ -109,6 +136,76 @@ function NewsRow({ item, onSelect }: { item: NewsItem; onSelect?: (symbol: strin
         <span className="news-headline">{item.headline}</span>
       )}
       <span className="news-source">{item.source}</span>
+    </li>
+  )
+}
+
+function AlertList({
+  state,
+  onSelect,
+}: {
+  state: AlertsState
+  onSelect?: (symbol: string) => void
+}) {
+  return (
+    <>
+      <EnableAlerts state={state} />
+      {state.alerts.length === 0 ? (
+        <p className="news-note">
+          No alerts yet. They appear when a stock first enters Early movers with today&apos;s news,
+          or news arrives for a stock passing 3+ pillars.
+        </p>
+      ) : (
+        <ul className="news-list">
+          {state.alerts.map((alert) => (
+            <AlertRow key={alert.id} alert={alert} onSelect={onSelect} />
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function EnableAlerts({ state }: { state: AlertsState }) {
+  if (state.permission === 'granted') {
+    return (
+      <button type="button" className="alerts-enable" onClick={() => state.test()}>
+        Send a test alert
+      </button>
+    )
+  }
+  if (state.permission === 'unsupported') {
+    return <p className="news-note">Desktop notifications aren&apos;t available in this browser.</p>
+  }
+  if (state.permission === 'denied') {
+    return (
+      <p className="news-note">
+        Notifications are blocked. Allow them for this site in the browser&apos;s settings.
+      </p>
+    )
+  }
+  return (
+    <button type="button" className="alerts-enable" onClick={() => void state.enable()}>
+      Enable alerts (sound + desktop notifications)
+    </button>
+  )
+}
+
+function AlertRow({ alert, onSelect }: { alert: Alert; onSelect?: (symbol: string) => void }) {
+  return (
+    <li className="news-item">
+      <time className="news-time" dateTime={alert.created_at}>
+        {formatNewsTime(alert.created_at)}
+      </time>
+      <span className="news-symbols">
+        <SymbolBadge symbol={alert.symbol} onSelect={onSelect} />
+      </span>
+      <span className="news-headline" title={alert.body}>
+        <strong>{alert.title}</strong> {alert.body}
+      </span>
+      <span className={`alert-kind ${alert.kind}`}>
+        {alert.kind === 'news' ? 'News' : 'Early mover'}
+      </span>
     </li>
   )
 }

@@ -853,3 +853,35 @@ a.news-headline:hover {
   border-radius: 4px;
   cursor: help;
 }
+
+/* ---------- Alerts ---------- */
+.alerts-enable {
+  align-self: flex-start;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: inherit;
+  background: rgba(79, 140, 255, 0.18);
+  border: 1px solid rgba(79, 140, 255, 0.6);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.alerts-enable:hover {
+  background: rgba(79, 140, 255, 0.28);
+}
+
+.alert-kind {
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.alert-kind.early_mover {
+  color: var(--up, #22c55e);
+}
+
+.alert-kind.news {
+  color: var(--warn, #f5a524);
+}
