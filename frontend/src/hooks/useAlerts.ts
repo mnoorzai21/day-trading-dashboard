@@ -58,6 +58,18 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
     kindsRef.current = kinds
   })
 
+  // Browsers unlock sound only after the user interacts with the page. The "Enable alerts"
+  // click does it once, but a reload forgets it, so unlock again on the first click or key.
+  useEffect(() => {
+    const unlock = () => unlockSound()
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -112,6 +124,7 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
   }
 
   function test() {
+    unlockSound() // this click unlocks sound too, even after a reload
     playChime()
     showNotification('Test alert', 'Sound and desktop notifications are working.', () => {})
   }

@@ -14,21 +14,25 @@ export function unlockSound(): void {
 }
 
 /** A short two-note chime, generated in code (no sound file needed). */
+/** A short two-note chime, generated in code (no sound file needed). Silent until unlocked. */
 export function playChime(): void {
   const context = audio
-  if (!context || context.state !== 'running') return
-  const start = context.currentTime
-  const notes = [880, 1320] // A5, then E6
-  notes.forEach((frequency, index) => {
-    const at = start + index * 0.15
-    const oscillator = context.createOscillator()
-    const gain = context.createGain()
-    oscillator.frequency.value = frequency
-    gain.gain.setValueAtTime(0.15, at)
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.3) // fade out, no click
-    oscillator.connect(gain).connect(context.destination)
-    oscillator.start(at)
-    oscillator.stop(at + 0.3)
+  if (!context) return
+  // Resuming can take a moment right after the unlocking click; play once it's running
+  void context.resume().then(() => {
+    const start = context.currentTime
+    const notes = [880, 1320] // A5, then E6
+    notes.forEach((frequency, index) => {
+      const at = start + index * 0.15
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.frequency.value = frequency
+      gain.gain.setValueAtTime(0.15, at)
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.3) // fade out, no click
+      oscillator.connect(gain).connect(context.destination)
+      oscillator.start(at)
+      oscillator.stop(at + 0.3)
+    })
   })
 }
 
