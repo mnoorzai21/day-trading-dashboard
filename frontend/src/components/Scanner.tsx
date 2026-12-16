@@ -210,15 +210,17 @@ function Country({ row }: { row: ScannerRow }) {
   )
 }
 
-/** The newest article's age: green when from today, amber when older; headline on hover. */
+/** The newest article's age: green today, amber older, red with ⚠ when the news is negative.
+ *  Hover for the catalyst, headline and source. */
 function News({ row }: { row: ScannerRow }) {
   if (!row.news_at) return <>—</>
   const source = row.news_source ? ` (${row.news_source})` : ''
+  const catalyst = row.catalyst && row.catalyst !== 'Other' ? `[${row.catalyst}] ` : ''
+  const negative = row.catalyst_tone === 'negative'
+  const tone = negative ? 'negative' : row.fresh_news ? 'fresh' : ''
   return (
-    <span
-      className={row.fresh_news ? 'news-age fresh' : 'news-age'}
-      title={`${row.headline ?? 'News'}${source}`}
-    >
+    <span className={`news-age ${tone}`} title={`${catalyst}${row.headline ?? 'News'}${source}`}>
+      {negative && '⚠ '}
       {formatAge(row.news_at)}
     </span>
   )

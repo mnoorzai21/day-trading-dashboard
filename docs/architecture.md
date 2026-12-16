@@ -315,6 +315,12 @@ Findings from live tests (Dec 10, 2026):
   every 15 s with the same type-guarded fetch as the scanner. Headlines open the article in a new
   tab (`rel="noreferrer noopener"`); a symbol badge charts that stock. The status shows Live,
   Polling (the 406 fallback) or Error with the reason on hover.
+- **Catalyst classifier:** each headline gets a catalyst type and tone from keyword phrases
+  (whole words, case-insensitive), computed on the fly, so new keywords apply to every stored
+  article. Negative rules (offering, dilution, reverse split, delisting, bankruptcy, lawsuit...)
+  are checked first, so "Offering to Fund FDA Trial" counts as an offering. The scanner flags
+  negative news with a red ⚠; the News panel tags each headline by tone. The alerts skip
+  negative news.
 
 ## Watchlist across the day
 

@@ -223,4 +223,29 @@ describe('Scanner', () => {
     )
     expect(screen.getByText(/0 matches · 1 near/)).toBeInTheDocument()
   })
+
+  it('flags negative news with a warning and shows the catalyst on hover', async () => {
+    serve({
+      ...RUNNING,
+      rows: [
+        {
+          ...RUNNING.rows[0],
+          news_at: new Date(Date.now() - 12 * 60_000).toISOString(),
+          fresh_news: true,
+          headline: 'PPCB Announces Pricing of $5 Million Public Offering',
+          news_source: 'benzinga',
+          catalyst: 'Offering',
+          catalyst_tone: 'negative',
+        },
+      ],
+    })
+    render(<Scanner />)
+
+    const age = await screen.findByText('⚠ 12m')
+    expect(age).toHaveClass('news-age', 'negative')
+    expect(age).toHaveAttribute(
+      'title',
+      '[Offering] PPCB Announces Pricing of $5 Million Public Offering (benzinga)',
+    )
+  })
 })

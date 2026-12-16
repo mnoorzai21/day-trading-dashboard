@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
+from app.news.catalyst import Tone, classify
 from app.scanner.engine import ScanRow
 from app.scanner.near_miss import Miss
 from app.scanner.presets import FIVE_PILLARS
@@ -29,6 +30,8 @@ class ScannerRowOut(BaseModel):
     fresh_news: bool = False  # that article is from today (since 4:00 AM ET)
     headline: str | None = None
     news_source: str | None = None  # e.g. "benzinga": judge ticker mix-ups at a glance
+    catalyst: str | None = None  # e.g. "FDA", "Offering"
+    catalyst_tone: Tone | None = None  # positive, neutral or negative
     country_code: str | None = None  # e.g. "CN"
     country: str | None = None  # e.g. "China"; None until looked up
     miss: str | None = None  # near misses only: the missed pillar, e.g. "Float"
@@ -96,6 +99,8 @@ def _row_out(scanner: ScannerService, row: ScanRow, miss: Miss | None = None) ->
         **asdict(row),
         headline=article.headline if article else None,
         news_source=article.source if article else None,
+        catalyst=classify(article.headline).kind if article else None,
+        catalyst_tone=classify(article.headline).tone if article else None,
         country_code=company.country_code if company else None,
         country=company.country if company else None,
         miss=miss.pillar if miss else None,

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
+from app.news.catalyst import Tone, classify
 from app.news.service import NewsService, NewsStatus
 
 router = APIRouter(tags=["news"])
@@ -18,6 +19,8 @@ class NewsItemOut(BaseModel):
     url: str | None
     created_at: datetime
     symbols: list[str]
+    catalyst: str
+    catalyst_tone: Tone
 
 
 class NewsResponse(BaseModel):
@@ -51,6 +54,8 @@ def get_news(
                 url=item.url,
                 created_at=item.created_at,
                 symbols=list(item.symbols),
+                catalyst=classify(item.headline).kind,
+                catalyst_tone=classify(item.headline).tone,
             )
             for item in items
         ],

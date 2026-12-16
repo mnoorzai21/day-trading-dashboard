@@ -135,7 +135,12 @@ function NewsRow({ item, onSelect }: { item: NewsItem; onSelect?: (symbol: strin
       ) : (
         <span className="news-headline">{item.headline}</span>
       )}
-      <span className="news-source">{item.source}</span>
+      <span className="news-source">
+        {item.catalyst && item.catalyst !== 'Other' && (
+          <span className={`catalyst ${item.catalyst_tone ?? 'neutral'}`}>{item.catalyst}</span>
+        )}
+        {item.source}
+      </span>
     </li>
   )
 }

@@ -17,6 +17,8 @@ export interface ScannerRow {
   fresh_news?: boolean // that article is from today (since 4:00 AM ET)
   headline?: string | null
   news_source?: string | null // e.g. "benzinga"
+  catalyst?: string | null // e.g. "FDA", "Offering"
+  catalyst_tone?: 'positive' | 'neutral' | 'negative' | null
   miss?: string | null // near misses only: the missed pillar, e.g. "Float"
   miss_detail?: string | null // e.g. "Float 24.1M (max 20.0M)"
 }
