@@ -305,6 +305,10 @@ Findings from live tests (Dec 10, 2026):
   3 days and splits its rows into today's news, then "Still running on older news". Only
   matched symbols get their headline text looked up. The panel's News column shows the
   article's age (green today, amber older) with the headline and source on hover.
+- **News panel:** two tabs, the chart symbol's news (last 3 days) and the market's newest, polled
+  every 15 s with the same type-guarded fetch as the scanner. Headlines open the article in a new
+  tab (`rel="noreferrer noopener"`); a symbol badge charts that stock. The status shows Live,
+  Polling (the 406 fallback) or Error with the reason on hover.
 
 ## Watchlist across the day
 

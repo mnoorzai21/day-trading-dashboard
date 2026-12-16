@@ -11,6 +11,7 @@ import { useHealth } from './hooks/useHealth'
 import { Scanner } from './components/Scanner'
 import { useLiveConfig } from './hooks/useLiveConfig'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
+import { NewsPanel } from './components/NewsPanel'
 import { pickRows } from './live/rows'
 
 export default function App() {
@@ -63,7 +64,11 @@ export default function App() {
               <TimeAndSales symbol={chartSymbol} />
             </Panel>
           }
-          news={<Panel title="News">News and catalysts arrive in Phase 5.</Panel>}
+          news={
+            <Panel title="News">
+              <NewsPanel symbol={chartSymbol} onSelect={setPicked} />
+            </Panel>
+          }
         />
       </main>
     </div>
