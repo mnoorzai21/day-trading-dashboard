@@ -10,15 +10,17 @@ from fastapi.testclient import TestClient
 
 from app.api.scanner import router
 from app.brokers.models import Quote
+from app.news.models import NewsItem
 from app.scanner.engine import ScanRow
 from app.scanner.service import ScannerService
 from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatRecord, FloatStore
 from app.storage.migrate import migrate
+from app.storage.news import NewsStore
 from app.storage.tickers import TickerStore
 from app.universe.symbols import Ticker
 
-NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
+NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)  # 10:00 AM in New York
 
 
 def _quote(
@@ -43,6 +45,13 @@ def _quote(
 
 def _row(symbol: str, change: str) -> ScanRow:
     return ScanRow(symbol, Decimal("5.00"), Decimal(change), 6_000_000, Decimal("6.00"))
+
+
+def _news(news_id: int, symbol: str, hours_ago: float) -> NewsItem:
+    return NewsItem(
+        news_id, f"{symbol} news", "benzinga", None, NOW -
+        timedelta(hours=hours_ago), (symbol,)
+    )
 
 
 class FakeQuotes:
@@ -78,6 +87,7 @@ def _service(db_file: Path, **options: Any) -> ScannerService:
         store=TickerStore(db_file),
         float_store=FloatStore(db_file),
         company_store=CompanyStore(db_file),
+        news_store=NewsStore(db_file),
         **options,
     )
 
@@ -92,11 +102,13 @@ def _client(service: ScannerService) -> TestClient:
 @pytest.mark.asyncio
 async def test_sweep_quotes_once_and_filters_every_preset(db_file: Path) -> None:
     FloatStore(db_file).replace_all(
-        [FloatRecord("AAA", 30_000_000)])  # too big; EEE unknown
+        [FloatRecord("AAA", 30_000_000)])  # too big
+    NewsStore(db_file).save(
+        [_news(1, "AAA", 1), _news(2, "EEE", 1)])  # both fresh
     source = FakeQuotes({
         # +30%, RVol 6, float 30M
         "AAA": _quote("AAA", "6.50", "5.00", 6_000_000),
-        "CCC": _quote("CCC", "5.50", "5.00", 6_000_000),  # +10%
+        "CCC": _quote("CCC", "5.50", "5.00", 6_000_000),  # +10%, no news
         # +50%, RVol 9, float unknown
         "EEE": _quote("EEE", "3.00", "2.00", 9_000_000),
     })
@@ -108,12 +120,28 @@ async def test_sweep_quotes_once_and_filters_every_preset(db_file: Path) -> None
     assert [(row.symbol, row.float_shares)
             for row in results["five-pillars"]] == [("EEE", None)]
     assert results["early-movers"] == []  # no 5-minute history yet
+    assert [row.symbol for row in results["gappers"]] == [
+        "EEE", "AAA", "CCC"]  # no news rule
+    assert service.headlines["EEE"].headline == "EEE news"
+    assert "CCC" not in service.headlines
     assert service.scanned == 3
     assert service.updated_at == NOW
 
 
 @pytest.mark.asyncio
+async def test_five_pillars_drops_a_stock_without_todays_news(db_file: Path) -> None:
+    NewsStore(db_file).save([_news(1, "EEE", 24)])  # yesterday: not fresh
+    service = _service(db_file, clock=lambda: NOW)
+
+    results = await service.sweep(FakeQuotes({"EEE": _quote("EEE", "3.00", "2.00", 9_000_000)}))
+
+    assert results["five-pillars"] == []
+
+
+@pytest.mark.asyncio
 async def test_early_movers_need_a_fast_tradable_move(db_file: Path) -> None:
+    NewsStore(db_file).save(
+        [_news(1, "AAA", 1), _news(2, "BBB", 1), _news(3, "CCC", 1)])
     times = iter([NOW, NOW + timedelta(minutes=5)])
     service = _service(db_file, clock=lambda: next(times))
     await service.sweep(FakeQuotes({
@@ -192,7 +220,7 @@ async def test_sweep_looks_up_the_country_of_new_matches(db_file: Path) -> None:
 
     await service.sweep(FakeQuotes({"EEE": _quote("EEE", "3.00", "2.00", 9_000_000)}))
 
-    assert lookup.asked == [["EEE"]]  # in two presets, asked once
+    assert lookup.asked == [["EEE"]]
     assert service.companies["EEE"].country == "China"
 
 
@@ -204,16 +232,18 @@ async def test_a_failed_country_lookup_does_not_stop_the_scan(db_file: Path) -> 
 
     results = await service.sweep(FakeQuotes({"EEE": _quote("EEE", "3.00", "2.00", 9_000_000)}))
 
-    assert [row.symbol for row in results["five-pillars"]] == ["EEE"]
+    assert [row.symbol for row in results["gappers"]] == ["EEE"]
     assert service.companies == {}
 
 
-def test_api_rows_carry_the_country(db_file: Path) -> None:
+def test_api_rows_carry_the_country_and_headline(db_file: Path) -> None:
     service = _service(db_file)
     service.status = "running"
     service.results = {"five-pillars": [_row("AAA", "30.00")]}
     service.companies = {"AAA": Company("AAA", None, "CN", "China")}
+    service.headlines = {"AAA": _news(1, "AAA", 1)}
 
     row = _client(service).get("/api/scanner").json()["rows"][0]
 
     assert (row["country_code"], row["country"]) == ("CN", "China")
+    assert (row["headline"], row["news_source"]) == ("AAA news", "benzinga")

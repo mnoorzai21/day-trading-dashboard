@@ -686,3 +686,24 @@ body {
   vertical-align: bottom;
   cursor: help;
 }
+
+/* News age badge: green = today's news, amber = 1-3 days old. Headline on hover. */
+.news-age {
+  font-weight: 600;
+  color: var(--warn, #f5a524);
+  cursor: help;
+}
+
+.news-age.fresh {
+  color: var(--up, #22c55e);
+}
+
+/* The divider between today's news and older news in Early movers. */
+.scanner-tier td {
+  padding-top: 10px;
+  text-align: left;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}

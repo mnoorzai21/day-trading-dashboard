@@ -13,6 +13,10 @@ export interface ScannerRow {
   float_shares?: number | null // null = unknown (shown as "?")
   country_code?: string | null // e.g. "CN"; null when there's no standard code
   country?: string | null // e.g. "China"; null until looked up
+  news_at?: string | null // newest article in the last 3 days (ISO time)
+  fresh_news?: boolean // that article is from today (since 4:00 AM ET)
+  headline?: string | null
+  news_source?: string | null // e.g. "benzinga"
 }
 
 export interface ScannerSnapshot {

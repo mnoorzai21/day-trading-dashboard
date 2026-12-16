@@ -11,10 +11,13 @@ from typing import Literal, Protocol
 
 from app.brokers.base import BrokerAdapter
 from app.brokers.models import Quote
+from app.news.freshness import news_day_start
+from app.news.models import NewsItem
 from app.scanner.engine import ScanRow, scan
 from app.scanner.presets import PRESETS, Preset
 from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatStore
+from app.storage.news import NewsStore
 from app.storage.tickers import TickerStore
 
 logger = logging.getLogger(__name__)
@@ -22,6 +25,7 @@ logger = logging.getLogger(__name__)
 ScannerStatus = Literal["idle", "running", "error"]
 
 MOMENTUM_WINDOW = timedelta(minutes=5)
+NEWS_WINDOW = timedelta(days=3)  # the oldest news any preset accepts
 
 
 def _utc_now() -> datetime:
@@ -49,6 +53,7 @@ class ScannerService:
         store: TickerStore | None = None,
         float_store: FloatStore | None = None,
         company_store: CompanyStore | None = None,
+        news_store: NewsStore | None = None,
         country_lookup: CountryLookup | None = None,
         presets: Sequence[Preset] = PRESETS,
         interval: float = 30.0,
@@ -59,6 +64,7 @@ class ScannerService:
         self._store = store or TickerStore()
         self._floats = float_store or FloatStore()
         self._companies = company_store or CompanyStore()
+        self._news = news_store or NewsStore()
         # None: show stored countries, look up nothing
         self._country_lookup = country_lookup
         self._interval = interval
@@ -73,6 +79,8 @@ class ScannerService:
         self.status: ScannerStatus = "idle"
         self.results: dict[str, list[ScanRow]] = {}
         self.companies: dict[str, Company] = {}
+        # newest article per matched symbol
+        self.headlines: dict[str, NewsItem] = {}
         self.scanned = 0
         self.updated_at: datetime | None = None
 
@@ -86,8 +94,12 @@ class ScannerService:
                 return prices
         return {}
 
+    def _matched_symbols(self) -> list[str]:
+        """Every symbol in any preset's results, once, in preset order (5 Pillars first)."""
+        return list(dict.fromkeys(row.symbol for rows in self.results.values() for row in rows))
+
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
-        """Quote every stored ticker once, filter the quotes with each preset, add countries."""
+        """Quote every stored ticker once, filter with each preset, add countries and headlines."""
         symbols = self._store.symbols()
         quotes: list[Quote] = []
         for start in range(0, len(symbols), self._batch_size):
@@ -97,14 +109,19 @@ class ScannerService:
         now = self._clock()
         past = self._prices_at(now - MOMENTUM_WINDOW)
         floats = self._floats.shares()
+        news_times = self._news.latest_times(now - NEWS_WINDOW)
+        today_start = news_day_start(now)
         self.results = {
-            preset.id: scan(quotes, preset.criteria, past, floats) for preset in self.presets
+            preset.id: scan(quotes, preset.criteria, past,
+                            floats, news_times, today_start)
+            for preset in self.presets
         }
         self._history.append(
             (now, {q.symbol: q.last for q in quotes if q.last is not None}))
         self.scanned = len(quotes)
         self.updated_at = now
         await self._update_countries()
+        self._update_headlines(now)
         return self.results
 
     async def _update_countries(self) -> None:
@@ -113,14 +130,22 @@ class ScannerService:
         A failed lookup never stops the scan; those symbols are tried again on the next sweep.
         """
         if self._country_lookup is not None:
-            matched = dict.fromkeys(
-                row.symbol for rows in self.results.values() for row in rows)
             try:
-                await asyncio.to_thread(self._country_lookup.resolve, list(matched))
+                await asyncio.to_thread(self._country_lookup.resolve, self._matched_symbols())
             except Exception:
                 logger.warning(
                     "Country lookup failed; retrying next sweep", exc_info=True)
         self.companies = self._companies.all()
+
+    def _update_headlines(self, now: datetime) -> None:
+        """The newest headline (last 3 days) for each matched symbol: a few small queries."""
+        since = now - NEWS_WINDOW
+        headlines: dict[str, NewsItem] = {}
+        for symbol in self._matched_symbols():
+            items = self._news.for_symbol(symbol, since, limit=1)
+            if items:
+                headlines[symbol] = items[0]
+        self.headlines = headlines
 
     def start(self) -> None:
         if self._task is None or self._task.done():

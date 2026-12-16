@@ -23,6 +23,10 @@ class ScannerRowOut(BaseModel):
     spread_pct: Decimal | None = None
     change_5m_pct: Decimal | None = None
     float_shares: int | None = None
+    news_at: datetime | None = None  # newest article in the last 3 days
+    fresh_news: bool = False  # that article is from today (since 4:00 AM ET)
+    headline: str | None = None
+    news_source: str | None = None  # e.g. "benzinga": judge ticker mix-ups at a glance
     country_code: str | None = None  # e.g. "CN"
     country: str | None = None  # e.g. "China"; None until looked up
 
@@ -61,7 +65,7 @@ def get_scanner(
     preset: Annotated[str, Query(
         description="Preset id, e.g. five-pillars")] = FIVE_PILLARS.id,
 ) -> ScannerResponse:
-    """One preset's matches from the latest sweep, biggest gainers first, with countries."""
+    """One preset's matches from the latest sweep, with countries and headlines."""
     scanner = _scanner(request)
     if not scanner.has_preset(preset):
         raise HTTPException(status.HTTP_404_NOT_FOUND,
@@ -69,9 +73,12 @@ def get_scanner(
     rows = []
     for row in scanner.results.get(preset, []):
         company = scanner.companies.get(row.symbol)
+        article = scanner.headlines.get(row.symbol)
         rows.append(
             ScannerRowOut(
                 **asdict(row),
+                headline=article.headline if article else None,
+                news_source=article.source if article else None,
                 country_code=company.country_code if company else None,
                 country=company.country if company else None,
             )

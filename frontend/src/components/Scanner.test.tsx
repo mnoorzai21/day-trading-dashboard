@@ -156,4 +156,46 @@ describe('Scanner', () => {
 
     expect(await screen.findByText('Argentina')).toHaveClass('country-name')
   })
+
+  it('shows the news age, green when fresh, with the headline on hover', async () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600_000).toISOString()
+    serve({
+      ...RUNNING,
+      rows: [
+        {
+          ...RUNNING.rows[0],
+          news_at: twoHoursAgo,
+          fresh_news: true,
+          headline: 'PPCB Announces FDA Clearance',
+          news_source: 'benzinga',
+        },
+      ],
+    })
+    render(<Scanner />)
+
+    const age = await screen.findByText('2h')
+    expect(age).toHaveClass('news-age', 'fresh')
+    expect(age).toHaveAttribute('title', 'PPCB Announces FDA Clearance (benzinga)')
+  })
+
+  it('puts older-news stocks under their own divider in Early movers', async () => {
+    localStorage.setItem('scanner:preset', 'early-movers')
+    const yesterday = new Date(Date.now() - 26 * 3600_000).toISOString()
+    serve({
+      ...RUNNING,
+      preset: 'early-movers',
+      rows: [
+        { ...RUNNING.rows[0], news_at: yesterday, fresh_news: false },
+        { ...RUNNING.rows[1], news_at: new Date().toISOString(), fresh_news: true },
+      ],
+    })
+    render(<Scanner />)
+
+    const divider = await screen.findByText('Still running on older news (1–3 days)')
+    const rows = screen.getAllByRole('row').map((row) => row.textContent ?? '')
+    const dividerAt = rows.findIndex((text) => text.includes('older news'))
+    expect(rows.findIndex((text) => text.includes('UCAR'))).toBeLessThan(dividerAt) // fresh first
+    expect(rows.findIndex((text) => text.includes('PPCB'))).toBeGreaterThan(dividerAt)
+    expect(divider).toBeInTheDocument()
+  })
 })

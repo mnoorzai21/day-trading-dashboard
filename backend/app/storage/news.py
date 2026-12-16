@@ -46,6 +46,16 @@ class NewsStore:
                 "SELECT MAX(created_at) FROM news").fetchone()[0]
         return None if value is None else datetime.fromisoformat(value)
 
+    def latest_times(self, since: datetime) -> dict[str, datetime]:
+        """Each symbol's newest article time at or after `since`: one query for all symbols."""
+        with get_connection(self._db_file) as conn:
+            rows = conn.execute(
+                "SELECT s.symbol, MAX(n.created_at) FROM news_symbols s "
+                "JOIN news n ON n.id = s.news_id WHERE n.created_at >= ? GROUP BY s.symbol",
+                (to_db_time(since),),
+            ).fetchall()
+        return {row[0]: datetime.fromisoformat(row[1]) for row in rows}
+
     def for_symbol(self, symbol: str, since: datetime, limit: int = 20) -> list[NewsItem]:
         """One symbol's articles published at or after `since`, newest first."""
         with get_connection(self._db_file) as conn:

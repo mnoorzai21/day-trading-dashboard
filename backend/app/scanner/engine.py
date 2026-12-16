@@ -2,11 +2,16 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from app.brokers.models import Quote
 
 _CENT = Decimal("0.01")
+
+# "today": an article since 4:00 AM ET. "3d": an article in the last 3 days (any age).
+NewsRule = Literal["today", "3d"]
 
 
 @dataclass(frozen=True)
@@ -23,10 +28,11 @@ class Criteria:
     min_change_5m_pct: Decimal | None = None
     # float must be below this; an UNKNOWN float still passes
     max_float: int | None = None
+    news: NewsRule | None = None
 
 
-# The 5 pillars the scanner can check: price $1-$20, up 20%+, RVol above 5x, float under 20M.
-# The catalyst (news) is added with the news source.
+# The 4 pillars that come from prices: price $1-$20, up 20%+, RVol above 5x, float under 20M.
+# The 5 Pillars preset adds the 5th, news (see presets.py).
 DEFAULT_CRITERIA = Criteria(
     min_price=Decimal(1),
     max_price=Decimal(20),
@@ -47,6 +53,8 @@ class ScanRow:
     change_5m_pct: Decimal | None = None  # None until 5 minutes of history exist
     # None when no source knows it (shown as "?")
     float_shares: int | None = None
+    news_at: datetime | None = None  # newest article in the last 3 days, if any
+    fresh_news: bool = False  # that article is from today (since 4:00 AM ET)
 
 
 def _pct(part: Decimal, whole: Decimal) -> Decimal:
@@ -62,7 +70,11 @@ def spread_pct(quote: Quote) -> Decimal | None:
 
 
 def to_row(
-    quote: Quote, price_5m_ago: Decimal | None = None, float_shares: int | None = None
+    quote: Quote,
+    price_5m_ago: Decimal | None = None,
+    float_shares: int | None = None,
+    news_at: datetime | None = None,
+    today_start: datetime | None = None,
 ) -> ScanRow | None:
     """A scanner row, or None if the quote can't give a % change (no last or previous close)."""
     if quote.last is None or not quote.previous_close:
@@ -74,6 +86,7 @@ def to_row(
     change_5m = None
     if price_5m_ago:
         change_5m = _pct(quote.last - price_5m_ago, price_5m_ago)
+    fresh = news_at is not None and today_start is not None and news_at >= today_start
     return ScanRow(
         symbol=quote.symbol,
         last=quote.last,
@@ -84,6 +97,8 @@ def to_row(
         spread_pct=spread_pct(quote),
         change_5m_pct=change_5m,
         float_shares=float_shares,
+        news_at=news_at,
+        fresh_news=fresh,
     )
 
 
@@ -101,6 +116,14 @@ def _float_ok(float_shares: int | None, max_float: int | None) -> bool:
     return max_float is None or float_shares is None or float_shares < max_float
 
 
+def _news_ok(row: ScanRow, rule: NewsRule | None) -> bool:
+    if rule is None:
+        return True
+    if rule == "today":
+        return row.fresh_news
+    return row.news_at is not None
+
+
 def matches(row: ScanRow, criteria: Criteria) -> bool:
     c = criteria
     checks = (
@@ -112,6 +135,7 @@ def matches(row: ScanRow, criteria: Criteria) -> bool:
         _at_most(row.spread_pct, c.max_spread_pct),
         _at_least(row.change_5m_pct, c.min_change_5m_pct),
         _float_ok(row.float_shares, c.max_float),
+        _news_ok(row, c.news),
     )
     return all(checks)
 
@@ -121,15 +145,26 @@ def scan(
     criteria: Criteria,
     prices_5m_ago: Mapping[str, Decimal] | None = None,
     floats: Mapping[str, int] | None = None,
+    news_times: Mapping[str, datetime] | None = None,
+    today_start: datetime | None = None,
 ) -> list[ScanRow]:
     """Rows that match, biggest gainers first.
 
-    `prices_5m_ago` maps symbol -> earlier last price; `floats` maps symbol -> float shares.
+    By symbol: `prices_5m_ago` -> earlier last price, `floats` -> float shares,
+    `news_times` -> newest article time (last 3 days). `today_start` is 4:00 AM ET today.
     """
     past = prices_5m_ago or {}
     known_floats = floats or {}
+    news = news_times or {}
     rows = (
-        to_row(quote, past.get(quote.symbol), known_floats.get(quote.symbol)) for quote in quotes
+        to_row(
+            quote,
+            past.get(quote.symbol),
+            known_floats.get(quote.symbol),
+            news.get(quote.symbol),
+            today_start,
+        )
+        for quote in quotes
     )
     hits = [row for row in rows if row is not None and matches(row, criteria)]
     return sorted(hits, key=lambda row: row.change_pct, reverse=True)

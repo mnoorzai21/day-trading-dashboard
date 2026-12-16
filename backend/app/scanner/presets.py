@@ -1,6 +1,6 @@
 """Named scanner presets. Each one is data: a name, a plain-words description and criteria."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from app.scanner.engine import DEFAULT_CRITERIA, Criteria
@@ -17,8 +17,8 @@ class Preset:
 FIVE_PILLARS = Preset(
     id="five-pillars",
     name="5 Pillars",
-    description="$1-$20, up 20%+, RVol 5x+, float under 20M (? = unknown). News comes next.",
-    criteria=DEFAULT_CRITERIA,
+    description="$1-$20, up 20%+, RVol 5x+, float under 20M (? = unknown), news today.",
+    criteria=replace(DEFAULT_CRITERIA, news="today"),
 )
 
 # The 5 pillars at the START of a move: up only 10%, but tradable and moving fast right now.
@@ -27,7 +27,7 @@ EARLY_MOVERS = Preset(
     name="Early movers",
     description=(
         "$1-$20, up 10%+, RVol 5x+, float under 20M (? = unknown), 500K+ shares, "
-        "spread 1% or less, up 2%+ in 5 min. Today's news comes next."
+        "spread 1% or less, up 2%+ in 5 min, news within 3 days (today's first)."
     ),
     criteria=Criteria(
         min_price=Decimal(1),
@@ -38,6 +38,7 @@ EARLY_MOVERS = Preset(
         min_volume=500_000,
         max_spread_pct=Decimal(1),
         min_change_5m_pct=Decimal(2),
+        news="3d",
     ),
 )
 
