@@ -11,6 +11,7 @@ import { useHealth } from './hooks/useHealth'
 import { Scanner } from './components/Scanner'
 import { useLiveConfig } from './hooks/useLiveConfig'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
+import { useAlerts } from './hooks/useAlerts'
 import { NewsPanel } from './components/NewsPanel'
 import { pickRows } from './live/rows'
 
@@ -21,6 +22,8 @@ export default function App() {
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
+  // Alerts poll all the time, whatever tab is open; clicking one charts its stock
+  const alerts = useAlerts(setPicked)
   const chartSymbol = picked ?? config?.watchlist[0] ?? 'SPY'
 
   const watchlistRows = config ? pickRows(live.rows, config.watchlist) : live.rows
@@ -66,7 +69,7 @@ export default function App() {
           }
           news={
             <Panel title="News">
-              <NewsPanel symbol={chartSymbol} onSelect={setPicked} />
+              <NewsPanel symbol={chartSymbol} onSelect={setPicked} alerts={alerts} />
             </Panel>
           }
         />

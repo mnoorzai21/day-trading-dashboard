@@ -336,3 +336,9 @@ Findings from live tests (Dec 10, 2026):
 - **Delivery:** the backend keeps the last 200 alerts with increasing ids; the dashboard asks
   `GET /api/alerts?after=<last id>` and shows only new ones. `latest_id` lets a new client start
   from "now".
+- **In the dashboard:** `useAlerts` (in App, so it runs whatever tab is open) polls every 5 s and
+  starts from `latest_id`, so opening the page never replays old alerts. Each new alert plays a
+  two-note chime (Web Audio, generated in code) and shows a desktop notification; clicking it
+  focuses the dashboard and charts the stock. Browsers allow sound and notifications only after
+  a click, so the Alerts tab has an "Enable alerts" button, then "Send a test alert". Identical
+  titles replace each other (`tag`) instead of stacking.
