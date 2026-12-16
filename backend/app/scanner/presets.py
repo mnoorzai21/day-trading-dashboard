@@ -12,6 +12,7 @@ class Preset:
     name: str
     description: str
     criteria: Criteria
+    near_misses: bool = False  # also list stocks that miss one pillar by a little
 
 
 FIVE_PILLARS = Preset(
@@ -19,6 +20,7 @@ FIVE_PILLARS = Preset(
     name="5 Pillars",
     description="$1-$20, up 20%+, RVol 5x+, float under 20M (? = unknown), news today.",
     criteria=replace(DEFAULT_CRITERIA, news="today"),
+    near_misses=True,
 )
 
 # The 5 pillars at the START of a move: up only 10%, but tradable and moving fast right now.

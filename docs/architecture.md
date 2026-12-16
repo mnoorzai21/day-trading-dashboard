@@ -238,6 +238,12 @@ Findings from live tests (Dec 10, 2026):
   using it, so a bad response shows "offline" instead of crashing the dashboard.
 - **Failure handling:** if a sweep fails, the status turns `error`, the reason is logged and
   the scanner retries after 30 seconds. The last good results stay on screen.
+- **Near misses (5 Pillars):** a stock that fails exactly one pillar, by a little: price within
+  25% outside $1–$20, a gain of at least 15%, RVol of at least 3.75x, or a float up to 25M. An
+  unknown float never counts as a miss; missing news counts only when the stock is up 30%+.
+  `near_miss()` is pure; the rows are built once per sweep and shared by every preset's
+  matches and near misses. The panel lists them under their own divider with an amber tag for
+  the missed pillar and the detail on hover.
 
 ## Click to chart
 

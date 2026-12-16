@@ -841,3 +841,15 @@ body {
 a.news-headline:hover {
   text-decoration: underline;
 }
+
+/* Near misses: the one pillar a stock missed, e.g. "Float" (detail on hover). */
+.miss-tag {
+  margin-left: 5px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--warn, #f5a524);
+  border: 1px solid rgba(245, 165, 36, 0.5);
+  border-radius: 4px;
+  cursor: help;
+}

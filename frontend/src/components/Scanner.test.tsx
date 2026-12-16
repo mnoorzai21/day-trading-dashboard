@@ -200,4 +200,27 @@ describe('Scanner', () => {
     expect(rows.findIndex((text) => text.includes('PPCB'))).toBeGreaterThan(dividerAt)
     expect(divider).toBeInTheDocument()
   })
+
+  it('lists near misses under their own divider, with the missed pillar', async () => {
+    serve({
+      ...RUNNING,
+      rows: [],
+      near_misses: [
+        {
+          ...RUNNING.rows[0],
+          float_shares: 24_100_000,
+          miss: 'Float',
+          miss_detail: 'Float 24.1M (max 20.0M)',
+        },
+      ],
+    })
+    render(<Scanner />)
+
+    expect(await screen.findByText('Near misses: 4 of 5 pillars')).toBeInTheDocument()
+    expect(screen.getByText('Float', { selector: '.miss-tag' })).toHaveAttribute(
+      'title',
+      'Float 24.1M (max 20.0M)',
+    )
+    expect(screen.getByText(/0 matches · 1 near/)).toBeInTheDocument()
+  })
 })

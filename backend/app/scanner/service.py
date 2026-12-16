@@ -13,7 +13,8 @@ from app.brokers.base import BrokerAdapter
 from app.brokers.models import Quote
 from app.news.freshness import news_day_start
 from app.news.models import NewsItem
-from app.scanner.engine import ScanRow, scan
+from app.scanner.engine import ScanRow, build_rows, by_gain, matches
+from app.scanner.near_miss import Miss, near_miss
 from app.scanner.presets import PRESETS, Preset
 from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatStore
@@ -78,6 +79,8 @@ class ScannerService:
         self.presets = tuple(presets)
         self.status: ScannerStatus = "idle"
         self.results: dict[str, list[ScanRow]] = {}
+        self.near_misses: dict[str,
+                               list[tuple[ScanRow, Miss]]] = {}  # by preset id
         self.companies: dict[str, Company] = {}
         # newest article per matched symbol
         self.headlines: dict[str, NewsItem] = {}
@@ -95,8 +98,12 @@ class ScannerService:
         return {}
 
     def _matched_symbols(self) -> list[str]:
-        """Every symbol in any preset's results, once, in preset order (5 Pillars first)."""
-        return list(dict.fromkeys(row.symbol for rows in self.results.values() for row in rows))
+        """Every symbol in any preset's matches or near misses, once, 5 Pillars first."""
+        symbols = [row.symbol for rows in self.results.values()
+                   for row in rows]
+        symbols += [row.symbol for misses in self.near_misses.values()
+                    for row, _ in misses]
+        return list(dict.fromkeys(symbols))
 
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
         """Quote every stored ticker once, filter with each preset, add countries and headlines."""
@@ -111,10 +118,15 @@ class ScannerService:
         floats = self._floats.shares()
         news_times = self._news.latest_times(now - NEWS_WINDOW)
         today_start = news_day_start(now)
+        rows = build_rows(quotes, past, floats, news_times,
+                          today_start)  # built once
         self.results = {
-            preset.id: scan(quotes, preset.criteria, past,
-                            floats, news_times, today_start)
+            preset.id: by_gain(
+                row for row in rows if matches(row, preset.criteria))
             for preset in self.presets
+        }
+        self.near_misses = {
+            preset.id: self._near_misses(rows, preset) for preset in self.presets
         }
         self._history.append(
             (now, {q.symbol: q.last for q in quotes if q.last is not None}))
@@ -123,6 +135,14 @@ class ScannerService:
         await self._update_countries()
         self._update_headlines(now)
         return self.results
+    @staticmethod
+    def _near_misses(rows: list[ScanRow], preset: Preset) -> list[tuple[ScanRow, Miss]]:
+        """A preset's near misses, biggest gainers first (only presets that ask for them)."""
+        if not preset.near_misses:
+            return []
+        found = [(row, miss)
+                 for row in rows if (miss := near_miss(row, preset.criteria))]
+        return sorted(found, key=lambda pair: pair[0].change_pct, reverse=True)
 
     async def _update_countries(self) -> None:
         """Look up new matches' countries in a thread (it waits on the SEC), then reload them.
