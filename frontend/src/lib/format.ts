@@ -17,10 +17,12 @@ export function formatRatio(value: string | null): string {
   return value === null ? DASH : `${Number(value).toFixed(2)}x`
 }
 
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-
-export function formatVolume(value: number): string {
-  return compact.format(value)
+/** Share counts, always with one decimal above 1,000: 4.0M, 12.3M, 980.1K, 59. */
+export function formatVolume(volume: number): string {
+  if (volume >= 1e9) return `${(volume / 1e9).toFixed(1)}B`
+  if (volume >= 1e6) return `${(volume / 1e6).toFixed(1)}M`
+  if (volume >= 1e3) return `${(volume / 1e3).toFixed(1)}K`
+  return String(volume)
 }
 
 /** CSS class for coloring a signed value: "up" (green), "down" (red), or "". */
