@@ -24,12 +24,6 @@ describe('format', () => {
     expect(formatRatio('1.65')).toBe('1.65x')
   })
 
-  it('formats volume compactly', () => {
-    expect(formatVolume(13_036_222)).toBe('13M')
-    expect(formatVolume(5_200_000)).toBe('5.2M')
-    expect(formatVolume(950)).toBe('950')
-  })
-
   it('picks a trend color class from the sign', () => {
     expect(trendClass('0.5')).toBe('up')
     expect(trendClass('-0.5')).toBe('down')
@@ -40,5 +34,15 @@ describe('format', () => {
   it('labels sessions for display', () => {
     expect(formatSession('pre_market')).toBe('Pre-market')
     expect(formatSession('after_hours')).toBe('After-hours')
+  })
+})
+
+describe('formatVolume', () => {
+  it('always shows one decimal above 1,000', () => {
+    expect(formatVolume(4_000_000)).toBe('4.0M')
+    expect(formatVolume(12_345_678)).toBe('12.3M')
+    expect(formatVolume(980_100)).toBe('980.1K')
+    expect(formatVolume(1_500_000_000)).toBe('1.5B')
+    expect(formatVolume(59)).toBe('59')
   })
 })

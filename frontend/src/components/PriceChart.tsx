@@ -17,6 +17,7 @@ import {
 } from 'lightweight-charts'
 import type { Bar, Timeframe } from '../api/bars'
 import { DOWN_COLOR, UP_COLOR, toCandles, toVolume } from '../lib/candles'
+import { capVolumes } from '../lib/volume'
 import {
   BORDER,
   EMA20_COLOR,
@@ -158,7 +159,7 @@ export function PriceChart({ bars, timeframe, viewKey, levels, indicators }: Pri
     const handles = handlesRef.current
     if (!handles) return
     handles.candles.setData(lastPerTime(toCandles(bars, time)))
-    handles.volume.setData(lastPerTime(toVolume(bars, time)))
+    handles.volume.setData(capVolumes(lastPerTime(toVolume(bars, time))))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `time` only depends on timeframe
   }, [bars, timeframe])
 
