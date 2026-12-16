@@ -52,3 +52,12 @@ export function formatShortDate(isoDate: string): string {
     timeZone: 'UTC',
   })
 }
+
+/** A news time in this computer's time zone: "9:41 AM" today, "Dec 15 9:41 AM" before. */
+export function formatNewsTime(iso: string, now: Date = new Date()): string {
+  const moment = new Date(iso)
+  const time = moment.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (moment.toDateString() === now.toDateString()) return time
+  const day = moment.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return `${day} ${time}`
+}
