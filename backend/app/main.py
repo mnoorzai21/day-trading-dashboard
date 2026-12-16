@@ -12,11 +12,13 @@ from fastapi import FastAPI
 from app import __version__
 from app.api.bars import router as bars_router
 from app.api.live import router as live_router
+from app.api.news import router as news_router
 from app.api.routes import router
 from app.api.scanner import router as scanner_router
 from app.brokers.schwab.broker import SchwabBroker
 from app.config import get_settings
 from app.live.service import LiveService
+from app.news.service import NewsService
 from app.scanner.service import ScannerService
 from app.storage.migrate import migrate
 from app.universe.countries import CountryResolver
@@ -26,12 +28,14 @@ def create_app(
     live_service: LiveService | None = None,
     run_migrations: bool = True,
     scanner: ScannerService | None = None,
+    news: NewsService | None = None,
 ) -> FastAPI:
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
     scanner_service = scanner or ScannerService(
         broker_factory=SchwabBroker, country_lookup=CountryResolver()
     )
+    news_service = news or NewsService()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -41,9 +45,11 @@ def create_app(
         if settings.live_feed_enabled:
             service.start(settings.live_symbols)
             scanner_service.start()
+            news_service.start()
         try:
             yield
         finally:
+            await news_service.stop()
             await scanner_service.stop()
             await service.stop()
 
@@ -55,10 +61,12 @@ def create_app(
     )
     app.state.live = service
     app.state.scanner = scanner_service
+    app.state.news = news_service
     app.include_router(router)
     app.include_router(live_router)
     app.include_router(bars_router)
     app.include_router(scanner_router)
+    app.include_router(news_router)
     return app
 
 

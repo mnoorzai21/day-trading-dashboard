@@ -281,3 +281,21 @@ Findings from live tests (Dec 10, 2026):
   first) are looked up, at most 10 per sweep, in a worker thread (`asyncio.to_thread`) so the
   event loop never waits on the SEC. A failed lookup never stops the scan. The API joins the
   stored country onto each row; the engine stays pure (quotes in, matches out).
+
+## News
+
+- **Source:** Alpaca's news (Benzinga and other sources), free with an Alpaca account. Keys come
+  from `.env` and travel only in request headers or the stream's auth message, never in a URL.
+- **Storage:** `news` (one row per article, keyed by Alpaca's id, so a repeat is an update) and
+  `news_symbols` (one row per article and symbol, indexed by symbol), migration 0006.
+- **Catch-up then stream:** on start and after any disconnect, REST pages (50 at a time) fill in
+  everything since the newest stored article (at most 3 days back); then the WebSocket stream
+  delivers new articles live. The stream login follows Alpaca's order: `connected`, auth,
+  `authenticated`, then subscribe to all symbols (`*`).
+- **One stream per account:** if another program holds it (error 406), the service polls REST
+  every 30 s and tries the stream again every 5 minutes, so news is at most ~30 s late instead
+  of missing. Other failures back off 1, 2, 5, 10, 30, then 60 s; a good login resets that.
+- **API:** `GET /api/news?symbol=PPCB&hours=72` returns a symbol's recent articles; without a
+  symbol, the newest articles for any symbol. Both include the service status.
+- **Known limit:** worldwide sources can reuse a US ticker for an unrelated foreign company, so a
+  headline's source is shown alongside it (next PR).
