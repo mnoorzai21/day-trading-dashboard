@@ -13,6 +13,7 @@ import {
   VWAP_COLOR,
 } from '../lib/chartTheme'
 import { computeIndicators } from '../lib/indicators'
+import { trimBadPrints } from '../lib/badPrints'
 import { NO_LEVELS, computeLevels } from '../lib/levels'
 import { ChartErrorBoundary } from './ChartErrorBoundary'
 import { PriceChart } from './PriceChart'
@@ -43,7 +44,12 @@ export function ChartPanel({ symbols, symbol, onSymbolChange, latest }: ChartPan
   // 5-minute bars are built from the stored 1-minute bars, so they need no extra data.
   const source: Timeframe = timeframe === '5m' ? '1m' : timeframe
   const state = useBars(symbol, source)
-  const fetched = state.status === 'ready' ? state.bars : NO_BARS
+  // Bad prints (lone odd trades far from the price) are trimmed before anything else sees them,
+  // so the candles, key levels, VWAP and moving averages all use the cleaned bars.
+  const fetched = useMemo(
+    () => (state.status === 'ready' ? trimBadPrints(state.bars) : NO_BARS),
+    [state],
+  )
   const intraday = timeframe !== '1d'
 
   // Live quotes extend the 1m bars (and so the 5m bars built from them); daily bars stay as stored.

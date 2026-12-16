@@ -128,6 +128,11 @@ Implemented in `backend/app/market/`:
   minute → ignored. Volume per update is the change in the day's running total. 5m bars are built
   from the live 1m bars, so they move too; daily bars stay as stored. `useLiveBars` updates its
   state during render when its inputs change (React's alternative to an effect for this case).
+- **Bad prints:** a lone odd trade far from the price (issue #36) is trimmed back to its
+  candle's body for display, before the levels, VWAP and moving averages are computed. A wick
+  counts as a bad print only when it reaches past its body and both neighbours by more than 6
+  typical bar ranges and at least 0.5% of the price, on no more than 2× typical volume, so real
+  news spikes (big volume) and moves the next bar confirms are kept. Stored bars are unchanged.
 
 ## Level 2 (order book)
 
