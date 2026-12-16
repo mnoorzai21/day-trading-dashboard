@@ -6,6 +6,7 @@ import { Scanner } from './Scanner'
 const PRESETS: ScannerPreset[] = [
   { id: 'five-pillars', name: '5 Pillars', description: '$1-$20, up 20%+, RVol 5x+.' },
   { id: 'movers-10', name: '10% movers', description: '$1-$20, up 10%+.' },
+  { id: 'early-movers', name: 'Early movers', description: 'Up 2%+ in 5 min.' },
 ]
 
 const RUNNING: ScannerSnapshot = {
@@ -92,9 +93,11 @@ describe('Scanner', () => {
     expect(screen.getByText('PPCB').closest('tr')).not.toHaveClass('selected')
   })
 
-  it('shows the 5-minute move, or a dash before there is history', async () => {
+  it('shows the 5-minute move only in Early movers', async () => {
+    localStorage.setItem('scanner:preset', 'early-movers')
     serve({
       ...RUNNING,
+      preset: 'early-movers',
       rows: [
         { ...RUNNING.rows[0], change_5m_pct: '2.73' },
         { ...RUNNING.rows[1], change_5m_pct: null },
@@ -105,6 +108,14 @@ describe('Scanner', () => {
     expect(await screen.findByText('+2.73%')).toBeInTheDocument()
     const ucarCells = screen.getByText('UCAR').closest('tr')?.querySelectorAll('td')
     expect(ucarCells?.[5]).toHaveTextContent('—') // the 5m column: no history yet
+  })
+
+  it('hides the 5-minute column in other presets', async () => {
+    serve(RUNNING)
+    render(<Scanner />)
+
+    await screen.findByText('PPCB')
+    expect(screen.queryByRole('columnheader', { name: '5m' })).not.toBeInTheDocument()
   })
 
   it('shows the float, or a flagged "?" when it is unknown', async () => {
@@ -121,7 +132,7 @@ describe('Scanner', () => {
     expect(screen.getByText('?')).toHaveAttribute('title', 'Float unknown: check it yourself')
   })
 
-  it('shows the country with its code badge, or a dash before it is known', async () => {
+  it('shows the country code with the name on hover, or a dash before it is known', async () => {
     serve({
       ...RUNNING,
       rows: [
@@ -131,8 +142,18 @@ describe('Scanner', () => {
     })
     render(<Scanner />)
 
-    expect(await screen.findByText('CN')).toHaveClass('country-code')
-    expect(screen.getByText('China')).toBeInTheDocument()
+    expect(await screen.findByText('CN')).toHaveAttribute('title', 'China')
+    expect(screen.queryByText('China')).not.toBeInTheDocument() // the name is only on hover
     expect(screen.getByText('UCAR').closest('tr')).toHaveTextContent('—')
+  })
+
+  it('shows the name of a country without a code', async () => {
+    serve({
+      ...RUNNING,
+      rows: [{ ...RUNNING.rows[0], country_code: null, country: 'Argentina' }],
+    })
+    render(<Scanner />)
+
+    expect(await screen.findByText('Argentina')).toHaveClass('country-name')
   })
 })

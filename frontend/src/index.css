@@ -672,3 +672,17 @@ body {
   border: 1px solid var(--panel-border);
   border-radius: 4px;
 }
+
+.country-code {
+  cursor: help;
+}
+
+/* A country without a code: its name, cut short to fit (the full name shows on hover). */
+.country-name {
+  display: inline-block;
+  max-width: 7ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  cursor: help;
+}
