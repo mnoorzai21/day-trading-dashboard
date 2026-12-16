@@ -86,6 +86,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: Sca
   }
 
   const { rows, scanned, status } = snapshot
+  const nearMisses = snapshot.near_misses ?? []
   // Early movers: today's news on top, then stocks still running on 1-3 day old news
   const fresh = earlyMovers ? rows.filter((row) => row.fresh_news) : rows
   const older = earlyMovers ? rows.filter((row) => !row.fresh_news) : []
@@ -95,12 +96,14 @@ function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: Sca
   return (
     <>
       <p className="scanner-note">
-        {rows.length} {rows.length === 1 ? 'match' : 'matches'} · {scanned.toLocaleString('en-US')}{' '}
-        scanned
+        {rows.length} {rows.length === 1 ? 'match' : 'matches'}
+        {nearMisses.length > 0 && ` · ${nearMisses.length} near`}
+        {' · '}
+        {scanned.toLocaleString('en-US')} scanned
         {status === 'error' && ' · error, retrying'}
         {offline && ' · offline'}
       </p>
-      {rows.length === 0 ? (
+      {rows.length === 0 && nearMisses.length === 0 ? (
         <p className="scanner-note">No stocks match right now.</p>
       ) : (
         <table className="scanner-table">
@@ -121,17 +124,29 @@ function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: Sca
               <Row key={row.symbol} row={row} {...rowProps} />
             ))}
             {older.length > 0 && (
-              <tr className="scanner-tier">
-                <td colSpan={columns}>Still running on older news (1–3 days)</td>
-              </tr>
+              <Divider columns={columns} label="Still running on older news (1–3 days)" />
             )}
             {older.map((row) => (
               <Row key={row.symbol} row={row} {...rowProps} />
+            ))}
+            {nearMisses.length > 0 && (
+              <Divider columns={columns} label="Near misses: 4 of 5 pillars" />
+            )}
+            {nearMisses.map((row) => (
+              <Row key={`near-${row.symbol}`} row={row} {...rowProps} />
             ))}
           </tbody>
         </table>
       )}
     </>
+  )
+}
+
+function Divider({ columns, label }: { columns: number; label: string }) {
+  return (
+    <tr className="scanner-tier">
+      <td colSpan={columns}>{label}</td>
+    </tr>
   )
 }
 
@@ -151,6 +166,11 @@ function Row({ row, selected, onSelect, showMomentum }: RowProps) {
           {row.symbol}
         </button>
         <Country row={row} />
+        {row.miss && (
+          <span className="miss-tag" title={row.miss_detail ?? row.miss}>
+            {row.miss}
+          </span>
+        )}
       </td>
       <td>{row.last}</td>
       <td className="scanner-up">{formatChange(row.change_pct)}</td>

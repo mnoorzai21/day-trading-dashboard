@@ -140,15 +140,14 @@ def matches(row: ScanRow, criteria: Criteria) -> bool:
     return all(checks)
 
 
-def scan(
+def build_rows(
     quotes: Iterable[Quote],
-    criteria: Criteria,
     prices_5m_ago: Mapping[str, Decimal] | None = None,
     floats: Mapping[str, int] | None = None,
     news_times: Mapping[str, datetime] | None = None,
     today_start: datetime | None = None,
 ) -> list[ScanRow]:
-    """Rows that match, biggest gainers first.
+    """A row for every quote that can give a % change, before any filtering.
 
     By symbol: `prices_5m_ago` -> earlier last price, `floats` -> float shares,
     `news_times` -> newest article time (last 3 days). `today_start` is 4:00 AM ET today.
@@ -166,5 +165,22 @@ def scan(
         )
         for quote in quotes
     )
-    hits = [row for row in rows if row is not None and matches(row, criteria)]
-    return sorted(hits, key=lambda row: row.change_pct, reverse=True)
+    return [row for row in rows if row is not None]
+
+
+def scan(
+    quotes: Iterable[Quote],
+    criteria: Criteria,
+    prices_5m_ago: Mapping[str, Decimal] | None = None,
+    floats: Mapping[str, int] | None = None,
+    news_times: Mapping[str, datetime] | None = None,
+    today_start: datetime | None = None,
+) -> list[ScanRow]:
+    """Rows that match, biggest gainers first (see build_rows for the inputs)."""
+    rows = build_rows(quotes, prices_5m_ago, floats, news_times, today_start)
+    return by_gain([row for row in rows if matches(row, criteria)])
+
+
+def by_gain(rows: Iterable[ScanRow]) -> list[ScanRow]:
+    """Biggest gainers first."""
+    return sorted(rows, key=lambda row: row.change_pct, reverse=True)

@@ -247,3 +247,20 @@ def test_api_rows_carry_the_country_and_headline(db_file: Path) -> None:
 
     assert (row["country_code"], row["country"]) == ("CN", "China")
     assert (row["headline"], row["news_source"]) == ("AAA news", "benzinga")
+
+
+@pytest.mark.asyncio
+async def test_five_pillars_lists_near_misses(db_file: Path) -> None:
+    FloatStore(db_file).replace_all(
+        [FloatRecord("AAA", 24_000_000)])  # just over 20M
+    NewsStore(db_file).save([_news(1, "AAA", 1)])
+    service = _service(db_file, clock=lambda: NOW)
+
+    await service.sweep(FakeQuotes({"AAA": _quote("AAA", "6.50", "5.00", 6_000_000)}))
+
+    assert service.results["five-pillars"] == []
+    [(row, miss)] = service.near_misses["five-pillars"]
+    assert (row.symbol, miss.pillar) == ("AAA", "Float")
+    # gappers doesn't ask for near misses
+    assert service.near_misses["gappers"] == []
+    assert "AAA" in service.headlines  # near misses get headlines too

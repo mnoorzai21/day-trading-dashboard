@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
+from app.scanner.engine import ScanRow
+from app.scanner.near_miss import Miss
 from app.scanner.presets import FIVE_PILLARS
 from app.scanner.service import ScannerService, ScannerStatus
 
@@ -29,6 +31,8 @@ class ScannerRowOut(BaseModel):
     news_source: str | None = None  # e.g. "benzinga": judge ticker mix-ups at a glance
     country_code: str | None = None  # e.g. "CN"
     country: str | None = None  # e.g. "China"; None until looked up
+    miss: str | None = None  # near misses only: the missed pillar, e.g. "Float"
+    miss_detail: str | None = None  # e.g. "Float 24.1M (max 20M)"
 
 
 class ScannerResponse(BaseModel):
@@ -37,6 +41,7 @@ class ScannerResponse(BaseModel):
     updated_at: datetime | None
     scanned: int
     rows: list[ScannerRowOut]
+    near_misses: list[ScannerRowOut] = []
 
 
 class PresetOut(BaseModel):
@@ -65,28 +70,34 @@ def get_scanner(
     preset: Annotated[str, Query(
         description="Preset id, e.g. five-pillars")] = FIVE_PILLARS.id,
 ) -> ScannerResponse:
-    """One preset's matches from the latest sweep, with countries and headlines."""
+    """One preset's matches and near misses from the latest sweep, with countries and news."""
     scanner = _scanner(request)
     if not scanner.has_preset(preset):
         raise HTTPException(status.HTTP_404_NOT_FOUND,
                             detail=f"Unknown preset: {preset}")
-    rows = []
-    for row in scanner.results.get(preset, []):
-        company = scanner.companies.get(row.symbol)
-        article = scanner.headlines.get(row.symbol)
-        rows.append(
-            ScannerRowOut(
-                **asdict(row),
-                headline=article.headline if article else None,
-                news_source=article.source if article else None,
-                country_code=company.country_code if company else None,
-                country=company.country if company else None,
-            )
-        )
     return ScannerResponse(
         status=scanner.status,
         preset=preset,
         updated_at=scanner.updated_at,
         scanned=scanner.scanned,
-        rows=rows,
+        rows=[_row_out(scanner, row)
+              for row in scanner.results.get(preset, [])],
+        near_misses=[
+            _row_out(scanner, row, miss) for row, miss in scanner.near_misses.get(preset, [])
+        ],
+    )
+
+
+def _row_out(scanner: ScannerService, row: ScanRow, miss: Miss | None = None) -> ScannerRowOut:
+    """A scanner row with its country, newest headline and (for near misses) the miss."""
+    company = scanner.companies.get(row.symbol)
+    article = scanner.headlines.get(row.symbol)
+    return ScannerRowOut(
+        **asdict(row),
+        headline=article.headline if article else None,
+        news_source=article.source if article else None,
+        country_code=company.country_code if company else None,
+        country=company.country if company else None,
+        miss=miss.pillar if miss else None,
+        miss_detail=miss.detail if miss else None,
     )
