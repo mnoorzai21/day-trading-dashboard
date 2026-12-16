@@ -139,4 +139,25 @@ describe('ChartPanel', () => {
       expect.anything(),
     )
   })
+
+  it('turns price auto-scale back on when the symbol changes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => Promise.resolve(json([BAR]))),
+    )
+    const { rerender } = render(
+      <ChartPanel symbols={['SPY', 'TSLA']} symbol="SPY" onSymbolChange={() => {}} />,
+    )
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+
+    rerender(<ChartPanel symbols={['SPY', 'TSLA']} symbol="TSLA" onSymbolChange={() => {}} />)
+
+    await waitFor(() => {
+      const [candles] = latestChart().series
+      const autoScaleCalls = candles.priceScale.mock.results
+        .flatMap((result) => result.value.applyOptions.mock.calls)
+        .filter(([options]) => options.autoScale === true)
+      expect(autoScaleCalls).toHaveLength(2) // once for SPY, once for TSLA
+    })
+  })
 })
