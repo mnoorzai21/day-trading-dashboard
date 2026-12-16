@@ -9,6 +9,8 @@ export interface NewsItem {
   url: string | null
   created_at: string // ISO time in UTC
   symbols: string[]
+  catalyst?: string // e.g. "FDA", "Offering", "Other"
+  catalyst_tone?: 'positive' | 'neutral' | 'negative'
 }
 
 export interface NewsFeed {

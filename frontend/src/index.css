@@ -885,3 +885,30 @@ a.news-headline:hover {
 .alert-kind.news {
   color: var(--warn, #f5a524);
 }
+
+/* Negative news (offering, reverse split, delisting...): a red ⚠ in the scanner. */
+.news-age.negative {
+  color: var(--down, #ef4444);
+}
+
+/* Catalyst tag in the News panel, colored by tone. */
+.catalyst {
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+.catalyst.positive {
+  color: var(--up, #22c55e);
+}
+
+.catalyst.negative {
+  color: var(--down, #ef4444);
+}
+
+.catalyst.neutral {
+  color: var(--text-muted);
+}
