@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
-import { formatChange, formatRvol, formatVolume } from '../lib/scanner'
+import { formatAge, formatChange, formatRvol, formatVolume } from '../lib/scanner'
 
 const DEFAULT_PRESET = 'five-pillars'
-const MOMENTUM_PRESET = 'early-movers' // the only preset with a 5-minute rule
+const EARLY_MOVERS = 'early-movers' // 5-minute rule, and news in two tiers (today / older)
 const STORAGE_KEY = 'scanner:preset'
 
 function loadPreset(): string {
@@ -65,7 +65,7 @@ export function Scanner({ selected, onSelect }: ScannerProps) {
         offline={offline}
         selected={selected}
         onSelect={onSelect}
-        showMomentum={preset === MOMENTUM_PRESET}
+        earlyMovers={preset === EARLY_MOVERS}
       />
     </div>
   )
@@ -74,10 +74,10 @@ export function Scanner({ selected, onSelect }: ScannerProps) {
 interface ScannerBodyProps extends ScannerProps {
   snapshot: ScannerSnapshot | null
   offline: boolean
-  showMomentum: boolean // the 5m column, only where a preset uses it
+  earlyMovers: boolean // adds the 5m column and splits the rows into news tiers
 }
 
-function ScannerBody({ snapshot, offline, selected, onSelect, showMomentum }: ScannerBodyProps) {
+function ScannerBody({ snapshot, offline, selected, onSelect, earlyMovers }: ScannerBodyProps) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
   }
@@ -86,6 +86,12 @@ function ScannerBody({ snapshot, offline, selected, onSelect, showMomentum }: Sc
   }
 
   const { rows, scanned, status } = snapshot
+  // Early movers: today's news on top, then stocks still running on 1-3 day old news
+  const fresh = earlyMovers ? rows.filter((row) => row.fresh_news) : rows
+  const older = earlyMovers ? rows.filter((row) => !row.fresh_news) : []
+  const columns = earlyMovers ? 9 : 8
+  const rowProps = { selected, onSelect, showMomentum: earlyMovers }
+
   return (
     <>
       <p className="scanner-note">
@@ -105,48 +111,68 @@ function ScannerBody({ snapshot, offline, selected, onSelect, showMomentum }: Sc
               <th>Chg%</th>
               <th>Volume</th>
               <th>RVol</th>
-              {showMomentum && <th title="Change over the last 5 minutes">5m</th>}
+              {earlyMovers && <th title="Change over the last 5 minutes">5m</th>}
               <th>Float</th>
               <th title="Headquarters country">HQ</th>
+              <th title="Age of the newest article (hover for the headline)">News</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.symbol}
-                className={row.symbol === selected ? 'scanner-row selected' : 'scanner-row'}
-                onClick={() => onSelect?.(row.symbol)}
-              >
-                <td className="scanner-symbol">
-                  <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
-                    {row.symbol}
-                  </button>
-                </td>
-                <td>{row.last}</td>
-                <td className="scanner-up">{formatChange(row.change_pct)}</td>
-                <td>{formatVolume(row.volume)}</td>
-                <td>{formatRvol(row.rvol)}</td>
-                {showMomentum && (
-                  <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>
-                )}
-                <td>
-                  {typeof row.float_shares === 'number' ? (
-                    formatVolume(row.float_shares)
-                  ) : (
-                    <span className="scanner-unknown" title="Float unknown: check it yourself">
-                      ?
-                    </span>
-                  )}
-                </td>
-                <td className="scanner-country">
-                  <Country row={row} />
-                </td>
+            {fresh.map((row) => (
+              <Row key={row.symbol} row={row} {...rowProps} />
+            ))}
+            {older.length > 0 && (
+              <tr className="scanner-tier">
+                <td colSpan={columns}>Still running on older news (1–3 days)</td>
               </tr>
+            )}
+            {older.map((row) => (
+              <Row key={row.symbol} row={row} {...rowProps} />
             ))}
           </tbody>
         </table>
       )}
     </>
+  )
+}
+
+interface RowProps extends ScannerProps {
+  row: ScannerRow
+  showMomentum: boolean
+}
+
+function Row({ row, selected, onSelect, showMomentum }: RowProps) {
+  return (
+    <tr
+      className={row.symbol === selected ? 'scanner-row selected' : 'scanner-row'}
+      onClick={() => onSelect?.(row.symbol)}
+    >
+      <td className="scanner-symbol">
+        <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
+          {row.symbol}
+        </button>
+      </td>
+      <td>{row.last}</td>
+      <td className="scanner-up">{formatChange(row.change_pct)}</td>
+      <td>{formatVolume(row.volume)}</td>
+      <td>{formatRvol(row.rvol)}</td>
+      {showMomentum && <td>{row.change_5m_pct ? formatChange(row.change_5m_pct) : '—'}</td>}
+      <td>
+        {typeof row.float_shares === 'number' ? (
+          formatVolume(row.float_shares)
+        ) : (
+          <span className="scanner-unknown" title="Float unknown: check it yourself">
+            ?
+          </span>
+        )}
+      </td>
+      <td className="scanner-country">
+        <Country row={row} />
+      </td>
+      <td>
+        <News row={row} />
+      </td>
+    </tr>
   )
 }
 
@@ -163,6 +189,20 @@ function Country({ row }: { row: ScannerRow }) {
   return (
     <span className="country-name" title={row.country}>
       {row.country}
+    </span>
+  )
+}
+
+/** The newest article's age: green when from today, amber when older; headline on hover. */
+function News({ row }: { row: ScannerRow }) {
+  if (!row.news_at) return <>—</>
+  const source = row.news_source ? ` (${row.news_source})` : ''
+  return (
+    <span
+      className={row.fresh_news ? 'news-age fresh' : 'news-age'}
+      title={`${row.headline ?? 'News'}${source}`}
+    >
+      {formatAge(row.news_at)}
     </span>
   )
 }

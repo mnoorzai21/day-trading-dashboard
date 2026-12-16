@@ -299,3 +299,9 @@ Findings from live tests (Dec 10, 2026):
   symbol, the newest articles for any symbol. Both include the service status.
 - **Known limit:** worldwide sources can reuse a US ticker for an unrelated foreign company, so a
   headline's source is shown alongside it (next PR).
+- **The 5th pillar:** each sweep reads every symbol's newest article time from the last 3 days
+  in one `GROUP BY` query, so the engine checks news for all ~5,900 stocks at once. "Today"
+  starts at 4:00 AM New York time. 5 Pillars needs news from today; Early movers accepts up to
+  3 days and splits its rows into today's news, then "Still running on older news". Only
+  matched symbols get their headline text looked up. The panel's News column shows the
+  article's age (green today, amber older) with the headline and source on hover.
