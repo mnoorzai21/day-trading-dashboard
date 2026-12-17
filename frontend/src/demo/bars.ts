@@ -61,7 +61,7 @@ function profileFor(symbol: string, start: number, now: number): Profile {
       dailyVolume: stock.volume / stock.rvol,
       todayVolume: toRow(stock, start, now).volume,
       moveAt: start - (news ? news.minutesAgo : 120) * MINUTE_MS,
-      moveMinutes: MOVE_MINUTES,
+      moveMinutes: Math.min(MOVE_MINUTES, news ? news.minutesAgo : MOVE_MINUTES), // done by page load
       levelAfter: (time) => Number(toRow(stock, start, time).last),
     }
   }
