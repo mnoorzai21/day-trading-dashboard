@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchAlerts } from '../api/alerts'
+import { fetchBars } from '../api/bars'
 import { fetchLiveConfig } from '../api/config'
 import { fetchHealth } from '../api/health'
 import { fetchNews } from '../api/news'
@@ -48,6 +49,12 @@ describe('demo fetch', () => {
     const all = await fetchAlerts(0)
     expect(all.alerts.length).toBeGreaterThan(0)
     expect((await fetchAlerts(all.latest_id)).alerts).toEqual([])
+  })
+
+  it('answers chart bars for any symbol', async () => {
+    vi.stubGlobal('fetch', demoFetch())
+    expect((await fetchBars('NVQL', '1m')).length).toBeGreaterThan(0)
+    expect((await fetchBars('SPY', '1d')).length).toBeGreaterThan(0)
   })
 
   it('returns 404 for backend URLs it does not simulate yet', async () => {
