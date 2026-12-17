@@ -4,6 +4,7 @@
 import type { LiveConfig } from '../api/config'
 import type { HealthResponse } from '../api/health'
 import { alertsAfter } from './alerts'
+import { demoBars, parseTimeframe } from './bars'
 import { DEMO_PRESETS, DEMO_WATCHLIST, scannerSnapshot } from './market'
 import { newsFeed } from './news'
 
@@ -52,6 +53,15 @@ function answer(url: URL, start: number, now: number): Response {
       return json(newsFeed(params.get('symbol'), Number(params.get('limit') ?? '50'), start, now))
     case '/api/alerts':
       return json(alertsAfter(Number(params.get('after') ?? '0'), start, now))
+    case '/api/bars':
+      return json(
+        demoBars(
+          params.get('symbol') ?? 'SPY',
+          parseTimeframe(params.get('timeframe')),
+          start,
+          now,
+        ),
+      )
     default:
       return json({ detail: `Not simulated in demo mode yet: ${url.pathname}` }, 404)
   }
