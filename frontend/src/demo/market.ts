@@ -54,7 +54,7 @@ const MAX_VOLUME_GROWTH = 0.15 // volume grows up to 15%, quickly at first
 const MINUTE_MS = 60_000
 const DAY_MINUTES = 24 * 60
 
-const STOCKS: DemoStock[] = [
+export const STOCKS: DemoStock[] = [
   // Pass all 5 pillars
   {
     symbol: 'NVQL',
@@ -282,7 +282,7 @@ function volumeAt(stock: DemoStock, seconds: number): number {
   return Math.round(stock.volume * (1 + growth))
 }
 
-function toRow(stock: DemoStock, start: number, now: number): ScannerRow {
+export function toRow(stock: DemoStock, start: number, now: number): ScannerRow {
   const seconds = (now - start) / 1000
   const last = priceAt(stock, seconds)
   const fiveMinutesAgo = priceAt(stock, seconds - 300)

@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchAlerts } from '../api/alerts'
 import { fetchLiveConfig } from '../api/config'
 import { fetchHealth } from '../api/health'
+import { fetchNews } from '../api/news'
 import { fetchPresets, fetchScanner } from '../api/scanner'
 import { createDemoFetch, type Fetch } from './fetch'
 
 const START = Date.parse('2026-12-17T14:00:00Z')
 
-function demoFetch(realFetch: Fetch = vi.fn<Fetch>()) {
-  return createDemoFetch(START, realFetch, () => START + 60_000)
+function demoFetch(realFetch: Fetch = vi.fn<Fetch>(), minutesIn = 1) {
+  return createDemoFetch(START, realFetch, () => START + minutesIn * 60_000)
 }
 
 afterEach(() => {
@@ -31,6 +33,21 @@ describe('demo fetch', () => {
     const config = await fetchLiveConfig()
     expect(config.watchlist.length).toBeGreaterThan(0)
     expect(config.market_context.length).toBeGreaterThan(0)
+  })
+
+  it('answers news for one symbol and for the market', async () => {
+    vi.stubGlobal('fetch', demoFetch())
+    const symbol = await fetchNews('NVQL')
+    expect(symbol.items.length).toBeGreaterThan(0)
+    const market = await fetchNews(null)
+    expect(market.items.length).toBeGreaterThan(symbol.items.length)
+  })
+
+  it('answers alerts that arrived since the last id', async () => {
+    vi.stubGlobal('fetch', demoFetch(undefined, 10))
+    const all = await fetchAlerts(0)
+    expect(all.alerts.length).toBeGreaterThan(0)
+    expect((await fetchAlerts(all.latest_id)).alerts).toEqual([])
   })
 
   it('returns 404 for backend URLs it does not simulate yet', async () => {
