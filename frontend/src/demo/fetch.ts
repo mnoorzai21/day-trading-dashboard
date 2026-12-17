@@ -5,12 +5,12 @@ import type { LiveConfig } from '../api/config'
 import type { HealthResponse } from '../api/health'
 import { alertsAfter } from './alerts'
 import { demoBars, parseTimeframe } from './bars'
+import { MARKET_CONTEXT } from './live'
 import { DEMO_PRESETS, DEMO_WATCHLIST, scannerSnapshot } from './market'
 import { newsFeed } from './news'
 
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
-const MARKET_CONTEXT = ['SPY', 'QQQ', 'IWM']
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 function json(body: unknown, status = 200): Response {
