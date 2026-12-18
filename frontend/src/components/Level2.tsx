@@ -2,7 +2,8 @@
 
 import type { BookLevel } from '../api/book'
 import { useBook } from '../hooks/useBook'
-import { displayPrice, spread, venueLabel } from '../lib/book'
+import { displayPrice, venueLabel } from '../lib/book'
+import { TopOfBook } from './TopOfBook'
 
 const DEPTH = 10 // price levels shown per side
 
@@ -67,17 +68,15 @@ export function Level2({ symbol }: Level2Props) {
   const asks = book.asks.slice(0, DEPTH)
   // One scale for both sides, so a big bid and a big ask bar mean the same size.
   const maxSize = Math.max(1, ...bids.map((l) => l.size), ...asks.map((l) => l.size))
-  const bestBid = bids[0]?.price
-  const bestAsk = asks[0]?.price
 
   return (
     <div className="level2">
       <div className="level2-header">
         <strong>{book.symbol}</strong>
         <span>{book.book}</span>
-        {bestBid && bestAsk && <span>Spread {spread(bestBid, bestAsk)}</span>}
         {status === 'reconnecting' && <span className="level2-stale">Reconnecting…</span>}
       </div>
+      <TopOfBook bid={bids[0]} ask={asks[0]} />
       <div className="level2-sides">
         <Side label="Bids" levels={bids} maxSize={maxSize} />
         <Side label="Asks" levels={asks} maxSize={maxSize} />
