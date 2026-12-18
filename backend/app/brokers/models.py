@@ -88,6 +88,7 @@ class Quote(BrokerModel):
     average_volume: int | None = Field(
         default=None, ge=0)  # 10-day average daily volume
     timestamp: UtcDatetime
+    halted: bool = False  # trading halted (Schwab's security status)
 
     @property
     def spread(self) -> Decimal | None:

@@ -50,6 +50,7 @@ class SymbolMetrics(BaseModel):
     updated_at: datetime
     # set when VWAP/high/low are a previous day's (before 9:30)
     levels_from: date | None = None
+    halted: bool = False  # trading halted, from the broker's security status
 
 
 @dataclass(frozen=True)
@@ -202,6 +203,7 @@ class MetricsTracker:
             pre_market_low=self._lows.get(Session.PRE_MARKET),
             updated_at=quote.timestamp,
             levels_from=levels.day if levels is not None and levels.day != day else None,
+            halted=quote.halted,
         )
 
 
