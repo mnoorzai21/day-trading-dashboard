@@ -192,7 +192,7 @@ def test_api_rejects_an_unknown_preset(db_file: Path) -> None:
 def test_api_lists_the_presets(db_file: Path) -> None:
     presets = _client(_service(db_file)).get("/api/scanner/presets").json()
     assert [p["id"] for p in presets] == [
-        "five-pillars", "early-movers", "gappers"]
+        "five-pillars", "early-movers", "momentum-spikes", "gappers"]
 
 
 class FakeCountries:

@@ -5,6 +5,7 @@ import logging
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -16,7 +17,7 @@ from app.news.freshness import news_day_start
 from app.news.models import NewsItem
 from app.scanner.engine import ScanRow, build_rows, by_gain, matches
 from app.scanner.near_miss import Miss, near_miss
-from app.scanner.presets import EARLY_MOVERS, FIVE_PILLARS, PRESETS, Preset
+from app.scanner.presets import EARLY_MOVERS, FIVE_PILLARS, MOMENTUM_SPIKES, PRESETS, Preset
 from app.storage.companies import Company, CompanyStore
 from app.storage.floats import FloatStore
 from app.storage.news import NewsStore
@@ -32,6 +33,15 @@ NEWS_WINDOW = timedelta(days=3)  # the oldest news any preset accepts
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class _Sweep:
+    """What one sweep saw, kept to measure the last 5 minutes' move and volume."""
+
+    at: datetime
+    prices: dict[str, Decimal]
+    volumes: dict[str, int]  # each symbol's daily volume so far
 
 
 class QuoteSource(Protocol):
@@ -74,9 +84,8 @@ class ScannerService:
         self._batch_size = batch_size
         self._clock = clock
         self._task: asyncio.Task[None] | None = None
-        # Recent sweeps' last prices, oldest first: about 20 minutes at one sweep per 30 s
-        self._history: deque[tuple[datetime,
-                                   dict[str, Decimal]]] = deque(maxlen=40)
+        # Recent sweeps, oldest first: about 20 minutes at one sweep per 30 s
+        self._history: deque[_Sweep] = deque(maxlen=40)
         self.alerts = alerts or AlertCenter()
 
         self.presets = tuple(presets)
@@ -93,12 +102,17 @@ class ScannerService:
     def has_preset(self, preset_id: str) -> bool:
         return any(preset.id == preset_id for preset in self.presets)
 
+    def _sweep_at(self, moment: datetime) -> _Sweep | None:
+        """The newest sweep from at or before `moment`; None until that much history."""
+        for sweep in reversed(self._history):
+            if sweep.at <= moment:
+                return sweep
+        return None
+
     def _prices_at(self, moment: datetime) -> dict[str, Decimal]:
         """The newest sweep's prices from at or before `moment`; empty until that much history."""
-        for when, prices in reversed(self._history):
-            if when <= moment:
-                return prices
-        return {}
+        sweep = self._sweep_at(moment)
+        return sweep.prices if sweep is not None else {}
 
     def _matched_symbols(self) -> list[str]:
         """Every symbol in any preset's matches or near misses, once, 5 Pillars first."""
@@ -118,12 +132,18 @@ class ScannerService:
             quotes.extend(batch.values())
 
         now = self._clock()
-        past = self._prices_at(now - MOMENTUM_WINDOW)
+        earlier = self._sweep_at(now - MOMENTUM_WINDOW)
         floats = self._floats.shares()
         news_times = self._news.latest_times(now - NEWS_WINDOW)
         today_start = news_day_start(now)
-        rows = build_rows(quotes, past, floats, news_times,
-                          today_start)  # built once
+        rows = build_rows(  # built once
+            quotes,
+            earlier.prices if earlier else {},
+            floats,
+            news_times,
+            today_start,
+            earlier.volumes if earlier else {},
+        )
         self.results = {
             preset.id: by_gain(
                 row for row in rows if matches(row, preset.criteria))
@@ -133,7 +153,12 @@ class ScannerService:
             preset.id: self._near_misses(rows, preset) for preset in self.presets
         }
         self._history.append(
-            (now, {q.symbol: q.last for q in quotes if q.last is not None}))
+            _Sweep(
+                at=now,
+                prices={q.symbol: q.last for q in quotes if q.last is not None},
+                volumes={q.symbol: q.volume for q in quotes},
+            )
+        )
         self.scanned = len(quotes)
         self.updated_at = now
         await self._update_countries()
@@ -143,6 +168,7 @@ class ScannerService:
             early_movers=self.results.get(EARLY_MOVERS.id, []),
             five_pillars=self.results.get(FIVE_PILLARS.id, []),
             headlines=self.headlines,
+            momentum=self.results.get(MOMENTUM_SPIKES.id, []),
         )
         return self.results
 
