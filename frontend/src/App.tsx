@@ -13,6 +13,7 @@ import { useLiveConfig } from './hooks/useLiveConfig'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
 import { useAlerts } from './hooks/useAlerts'
 import { useWatchlist } from './hooks/useWatchlist'
+import { useMarketClock } from './hooks/useMarketClock'
 import { NewsPanel } from './components/NewsPanel'
 import { pickRows } from './live/rows'
 
@@ -23,6 +24,8 @@ export default function App() {
   // The config's list at first, then the backend's answer after each add or remove
   const watchlist = useWatchlist(config?.watchlist)
   const watched = watchlist.symbols
+  // The session right now (the live metrics only know their last quote's session)
+  const clock = useMarketClock()
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
@@ -47,6 +50,7 @@ export default function App() {
                 rows={watchlistRows}
                 status={live.status}
                 symbols={watched}
+                market={clock}
                 onAdd={watchlist.add}
                 onRemove={watchlist.remove}
                 busy={watchlist.busy}

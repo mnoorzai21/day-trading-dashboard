@@ -13,6 +13,7 @@ from app import __version__
 from app.api.alerts import router as alerts_router
 from app.api.bars import router as bars_router
 from app.api.live import router as live_router
+from app.api.market import router as market_router
 from app.api.news import router as news_router
 from app.api.routes import router
 from app.api.scanner import router as scanner_router
@@ -83,6 +84,7 @@ def create_app(
     app.include_router(news_router)
     app.include_router(alerts_router)
     app.include_router(watchlist_router)
+    app.include_router(market_router)
     return app
 
 

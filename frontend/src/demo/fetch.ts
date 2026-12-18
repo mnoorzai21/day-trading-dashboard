@@ -5,7 +5,7 @@ import type { LiveConfig } from '../api/config'
 import type { HealthResponse } from '../api/health'
 import { alertsAfter } from './alerts'
 import { demoBars, parseTimeframe } from './bars'
-import { MARKET_CONTEXT } from './live'
+import { MARKET_CONTEXT, sessionAt } from './live'
 import { DEMO_PRESETS, scannerSnapshot } from './market'
 import { newsFeed } from './news'
 import { DemoWatchlist } from './watchlist'
@@ -81,6 +81,12 @@ function answer(
       const config: LiveConfig = { watchlist: watchlist.symbols, market_context: MARKET_CONTEXT }
       return json(config)
     }
+    case '/api/market/clock':
+      return json({
+        now: new Date(now).toISOString(),
+        session: sessionAt(now),
+        trade_date: new Date(now).toISOString().slice(0, 10),
+      })
     case '/api/scanner/presets':
       return json(DEMO_PRESETS)
     case '/api/scanner':

@@ -7,7 +7,7 @@
 }
 
 .watchlist-add input {
-  width: 10ch;
+  width: 12ch;
   padding: 3px 6px;
   font: inherit;
   color: inherit;
@@ -68,4 +68,15 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A symbol whose quotes stopped (halted, or not trading now): its numbers are old */
+.watchlist tr.stale th,
+.watchlist tr.stale td.num {
+  opacity: 0.5;
+}
+
+.watchlist .session-stale {
+  color: #f59e0b;
+  cursor: help;
 }

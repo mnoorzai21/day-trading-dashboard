@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import type { Session } from '../api/live'
 import type { LiveStatus } from '../hooks/useLiveMetrics'
+import type { MarketClockState } from '../hooks/useMarketClock'
 import {
   formatPercent,
   formatPrice,
@@ -9,6 +11,7 @@ import {
   formatVolume,
   trendClass,
 } from '../lib/format'
+import { formatQuiet, isStale, quoteAge } from '../lib/staleness'
 import type { LiveRow, LiveRows } from '../live/rows'
 import './Watchlist.css'
 
@@ -30,7 +33,38 @@ function RemoveButton({ symbol, onRemove }: { symbol: string; onRemove: Change }
   )
 }
 
-function WatchlistRow({ row, onRemove }: { row: LiveRow; onRemove?: Change }) {
+/** The current session, or "No quotes 3h 40m" when this symbol's quotes stopped. */
+function SessionCell({
+  session,
+  age,
+  stale,
+}: {
+  session: Session
+  age: number | null
+  stale: boolean
+}) {
+  if (stale && age !== null) {
+    return (
+      <td
+        className="session-stale"
+        title={`No new quotes for ${formatQuiet(age)}. The stock may be halted, or not trading in this session.`}
+      >
+        No quotes {formatQuiet(age)}
+      </td>
+    )
+  }
+  return <td>{formatSession(session)}</td>
+}
+
+function WatchlistRow({
+  row,
+  market,
+  onRemove,
+}: {
+  row: LiveRow
+  market?: MarketClockState
+  onRemove?: Change
+}) {
   const m = row.metrics
   const flash = row.direction ? `flash-${row.direction}` : ''
   // Before today's regular session (overnight, pre-market), VWAP/HOD/LOD are the previous day's
@@ -38,9 +72,13 @@ function WatchlistRow({ row, onRemove }: { row: LiveRow; onRemove?: Change }) {
   const carriedTitle = m.levels_from
     ? `From ${formatShortDate(m.levels_from)} (today's regular session hasn't opened yet)`
     : undefined
+  // The metrics carry the session of their last quote; the clock says what session it is now
+  const session = market?.session ?? m.session
+  const age = market ? quoteAge(m.updated_at, market.now) : null
+  const stale = isStale(age, market?.session ?? null)
 
   return (
-    <tr>
+    <tr className={stale ? 'stale' : undefined}>
       <th scope="row">{m.symbol}</th>
       {/* A new key on each price change restarts the flash animation */}
       <td key={row.tick} className={`num ${flash}`}>
@@ -61,7 +99,7 @@ function WatchlistRow({ row, onRemove }: { row: LiveRow; onRemove?: Change }) {
       </td>
       <td className="num">{formatRatio(m.rvol)}</td>
       <td className="num">{formatVolume(m.session_volume)}</td>
-      <td>{formatSession(m.session)}</td>
+      <SessionCell session={session} age={age} stale={stale} />
       {onRemove && <RemoveButton symbol={m.symbol} onRemove={onRemove} />}
     </tr>
   )
@@ -114,6 +152,7 @@ interface WatchlistProps {
   rows: LiveRows
   status: LiveStatus
   symbols?: string[] | null // the watchlist's symbols, if known; null = not loaded yet
+  market?: MarketClockState // the session right now, to show it and spot stale quotes
   onAdd?: Change // editing shows only when these are given
   onRemove?: Change
   busy?: boolean
@@ -124,6 +163,7 @@ export function Watchlist({
   rows,
   status,
   symbols = null,
+  market,
   onAdd,
   onRemove,
   busy = false,
@@ -173,7 +213,7 @@ export function Watchlist({
         </thead>
         <tbody>
           {list.map((row) => (
-            <WatchlistRow key={row.metrics.symbol} row={row} onRemove={onRemove} />
+            <WatchlistRow key={row.metrics.symbol} row={row} market={market} onRemove={onRemove} />
           ))}
           {pending.map((symbol) => (
             <PendingRow key={symbol} symbol={symbol} onRemove={onRemove} />
