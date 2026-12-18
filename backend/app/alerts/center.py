@@ -1,8 +1,10 @@
 """Turns scanner sweeps into alerts, without noise.
 
-Two alerts, both skipping negative news (offerings, dilution, reverse splits...):
-- early_mover: a stock first enters Early movers, with today's news.
-- five_pillars: a stock passes all 5 pillars, with news at most FRESH_NEWS old.
+Three alerts:
+- early_mover: a stock first enters Early movers, with today's news (not negative).
+- five_pillars: a stock passes all 5 pillars, with news at most FRESH_NEWS old (not negative).
+- momentum: a stock first enters Momentum spikes. No news needed: the body says how old the
+  newest news is, or that there's none, because a no-news move can reverse just as fast.
 
 - Once per stock, alert kind and trading day.
 - The first sweep after startup makes its alerts quiet: they're listed, so a stock that was
@@ -22,12 +24,13 @@ from app.news.catalyst import classify
 from app.news.models import NewsItem
 from app.scanner.engine import ScanRow
 
-AlertKind = Literal["early_mover", "five_pillars"]
+AlertKind = Literal["early_mover", "five_pillars", "momentum"]
 
 # the 5 Pillars alert needs news at most this old
 FRESH_NEWS = timedelta(hours=1)
 
 STARTUP_NOTE = "Already passing when the app started"
+NO_NEWS = "no news in 3 days"
 
 
 @dataclass(frozen=True)
@@ -47,15 +50,31 @@ def _not_negative(article: NewsItem | None) -> bool:
     return article is not None and classify(article.headline).tone != "negative"
 
 
+def _age(minutes: int) -> str:
+    if minutes < 60:
+        return f"{minutes}m"
+    if minutes < 24 * 60:
+        return f"{minutes // 60}h"
+    return f"{minutes // (24 * 60)}d"
+
+
 def _news_line(article: NewsItem, now: datetime) -> str:
     minutes = max(0, int((now - article.created_at).total_seconds() // 60))
     catalyst = classify(article.headline)
     tag = f"[{catalyst.kind}] " if catalyst.kind != "Other" else ""
-    return f"news {minutes}m ago · {tag}{article.headline}"
+    age = f"{minutes}m" if minutes < 60 else _age(minutes)
+    return f"news {age} ago · {tag}{article.headline}"
 
 
 def _shares(count: int | None) -> str:
     return "?" if count is None else f"{count / 1_000_000:.1f}M"
+
+
+def _volume(count: int) -> str:
+    """Shares, short: "450K" or "1.2M"."""
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M"
+    return f"{count / 1_000:.0f}K"
 
 
 class AlertCenter:
@@ -81,6 +100,7 @@ class AlertCenter:
         early_movers: Iterable[ScanRow],
         five_pillars: Iterable[ScanRow],
         headlines: Mapping[str, NewsItem],
+        momentum: Iterable[ScanRow] = (),
     ) -> list[Alert]:
         """Record one sweep. Returns the alerts it created (quiet ones on the first sweep)."""
         day = trade_date(now)
@@ -115,6 +135,20 @@ class AlertCenter:
             self._add(
                 created, "five_pillars", row.symbol, day, now,
                 title=f"⭐ {row.symbol} 5 Pillars +{row.change_pct}%",
+                body=" · ".join(part for part in parts if part),
+            )
+
+        for row in momentum:
+            article = headlines.get(row.symbol)
+            parts = [
+                f"5-min RVol {row.rvol_5m}x" if row.rvol_5m is not None else None,
+                f"{_volume(row.volume_5m)} shares in 5 min" if row.volume_5m is not None else None,
+                f"up {row.change_pct}% today",
+                _news_line(article, now) if article is not None else NO_NEWS,
+            ]
+            self._add(
+                created, "momentum", row.symbol, day, now,
+                title=f"🚀 {row.symbol} momentum +{row.change_5m_pct}% in 5 min",
                 body=" · ".join(part for part in parts if part),
             )
 

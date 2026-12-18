@@ -44,6 +44,26 @@ EARLY_MOVERS = Preset(
     ),
 )
 
+# A fast move happening RIGHT NOW, in any session, news or not. It compares the last 5 minutes
+# with a normal 5 minutes, because full-day RVol stays low when a move starts after hours or in
+# pre-market. The spread limit is 2%: spreads widen when a small cap explodes outside 9:30-4:00.
+MOMENTUM_SPIKES = Preset(
+    id="momentum-spikes",
+    name="Momentum spikes",
+    description=(
+        "$1-$20, up 5%+ in 5 min, 5-min RVol 5x+, 100K+ shares in 5 min, spread 2% or less. "
+        "No news needed: check the news age."
+    ),
+    criteria=Criteria(
+        min_price=Decimal(1),
+        max_price=Decimal(20),
+        min_change_5m_pct=Decimal(5),
+        min_volume_5m=100_000,
+        min_rvol_5m=Decimal(5),
+        max_spread_pct=Decimal(2),
+    ),
+)
+
 GAPPERS = Preset(
     id="gappers",
     name="Pre-market gappers",
@@ -56,4 +76,4 @@ GAPPERS = Preset(
     ),
 )
 
-PRESETS = (FIVE_PILLARS, EARLY_MOVERS, GAPPERS)
+PRESETS = (FIVE_PILLARS, EARLY_MOVERS, MOMENTUM_SPIKES, GAPPERS)

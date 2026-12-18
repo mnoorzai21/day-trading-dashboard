@@ -25,6 +25,8 @@ class ScannerRowOut(BaseModel):
     rvol: Decimal | None
     spread_pct: Decimal | None = None
     change_5m_pct: Decimal | None = None
+    volume_5m: int | None = None  # shares traded in the last 5 minutes
+    rvol_5m: Decimal | None = None  # those 5 minutes vs. a normal 5 minutes
     float_shares: int | None = None
     news_at: datetime | None = None  # newest article in the last 3 days
     fresh_news: bool = False  # that article is from today (since 4:00 AM ET)
