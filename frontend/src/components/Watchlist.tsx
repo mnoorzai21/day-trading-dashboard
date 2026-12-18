@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from 'react'
 import type { LiveStatus } from '../hooks/useLiveMetrics'
 import {
   formatPercent,
@@ -9,8 +10,27 @@ import {
   trendClass,
 } from '../lib/format'
 import type { LiveRow, LiveRows } from '../live/rows'
+import './Watchlist.css'
 
-function WatchlistRow({ row }: { row: LiveRow }) {
+type Change = (symbol: string) => Promise<boolean>
+
+function RemoveButton({ symbol, onRemove }: { symbol: string; onRemove: Change }) {
+  return (
+    <td className="watchlist-remove-cell">
+      <button
+        type="button"
+        className="watchlist-remove"
+        aria-label={`Remove ${symbol}`}
+        title={`Remove ${symbol} from the watchlist`}
+        onClick={() => void onRemove(symbol)}
+      >
+        ✕
+      </button>
+    </td>
+  )
+}
+
+function WatchlistRow({ row, onRemove }: { row: LiveRow; onRemove?: Change }) {
   const m = row.metrics
   const flash = row.direction ? `flash-${row.direction}` : ''
   // Before today's regular session (overnight, pre-market), VWAP/HOD/LOD are the previous day's
@@ -42,38 +62,124 @@ function WatchlistRow({ row }: { row: LiveRow }) {
       <td className="num">{formatRatio(m.rvol)}</td>
       <td className="num">{formatVolume(m.session_volume)}</td>
       <td>{formatSession(m.session)}</td>
+      {onRemove && <RemoveButton symbol={m.symbol} onRemove={onRemove} />}
     </tr>
   )
 }
 
-export function Watchlist({ rows, status }: { rows: LiveRows; status: LiveStatus }) {
-  const list = Object.values(rows).sort((a, b) => a.metrics.symbol.localeCompare(b.metrics.symbol))
+/** A symbol just added, before its first quote arrives. */
+function PendingRow({ symbol, onRemove }: { symbol: string; onRemove?: Change }) {
+  return (
+    <tr className="pending">
+      <th scope="row">{symbol}</th>
+      <td colSpan={9}>Waiting for the first quote…</td>
+      {onRemove && <RemoveButton symbol={symbol} onRemove={onRemove} />}
+    </tr>
+  )
+}
 
-  if (list.length === 0) {
-    return <p>{status === 'open' ? 'Waiting for live data…' : 'Connecting to live data…'}</p>
+function AddSymbol({ onAdd, busy, error }: { onAdd: Change; busy: boolean; error: string | null }) {
+  const [text, setText] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const symbol = text.trim()
+    if (symbol && (await onAdd(symbol))) setText('') // keep the text if it failed, to fix it
   }
 
   return (
-    <table className="watchlist">
-      <thead>
-        <tr>
-          <th scope="col">Symbol</th>
-          <th scope="col">Last</th>
-          <th scope="col">Chg%</th>
-          <th scope="col">VWAP</th>
-          <th scope="col">vs VWAP</th>
-          <th scope="col">HOD</th>
-          <th scope="col">LOD</th>
-          <th scope="col">RVol</th>
-          <th scope="col">Sess Vol</th>
-          <th scope="col">Session</th>
-        </tr>
-      </thead>
-      <tbody>
-        {list.map((row) => (
-          <WatchlistRow key={row.metrics.symbol} row={row} />
-        ))}
-      </tbody>
-    </table>
+    <form className="watchlist-add" onSubmit={(event) => void submit(event)}>
+      <input
+        aria-label="Add a symbol"
+        placeholder="Add symbol"
+        value={text}
+        maxLength={13}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => setText(event.target.value.toUpperCase())}
+      />
+      <button type="submit" disabled={busy || text.trim() === ''}>
+        Add
+      </button>
+      {error && (
+        <span className="watchlist-error" role="alert">
+          {error}
+        </span>
+      )}
+    </form>
+  )
+}
+
+interface WatchlistProps {
+  rows: LiveRows
+  status: LiveStatus
+  symbols?: string[] | null // the watchlist's symbols, if known; null = not loaded yet
+  onAdd?: Change // editing shows only when these are given
+  onRemove?: Change
+  busy?: boolean
+  error?: string | null
+}
+
+export function Watchlist({
+  rows,
+  status,
+  symbols = null,
+  onAdd,
+  onRemove,
+  busy = false,
+  error = null,
+}: WatchlistProps) {
+  const list = Object.values(rows).sort((a, b) => a.metrics.symbol.localeCompare(b.metrics.symbol))
+  const pending = (symbols ?? []).filter((symbol) => !(symbol in rows)).sort()
+  const form = onAdd ? <AddSymbol onAdd={onAdd} busy={busy} error={error} /> : null
+
+  if (list.length === 0 && pending.length === 0) {
+    const message =
+      status !== 'open'
+        ? 'Connecting to live data…'
+        : onAdd && symbols?.length === 0
+          ? 'Your watchlist is empty: add a symbol above.'
+          : 'Waiting for live data…'
+    return (
+      <>
+        {form}
+        <p>{message}</p>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {form}
+      <table className="watchlist">
+        <thead>
+          <tr>
+            <th scope="col">Symbol</th>
+            <th scope="col">Last</th>
+            <th scope="col">Chg%</th>
+            <th scope="col">VWAP</th>
+            <th scope="col">vs VWAP</th>
+            <th scope="col">HOD</th>
+            <th scope="col">LOD</th>
+            <th scope="col">RVol</th>
+            <th scope="col">Sess Vol</th>
+            <th scope="col">Session</th>
+            {onRemove && (
+              <th scope="col">
+                <span className="visually-hidden">Remove</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((row) => (
+            <WatchlistRow key={row.metrics.symbol} row={row} onRemove={onRemove} />
+          ))}
+          {pending.map((symbol) => (
+            <PendingRow key={symbol} symbol={symbol} onRemove={onRemove} />
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }

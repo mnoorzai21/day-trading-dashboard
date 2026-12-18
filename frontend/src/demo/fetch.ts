@@ -6,12 +6,14 @@ import type { HealthResponse } from '../api/health'
 import { alertsAfter } from './alerts'
 import { demoBars, parseTimeframe } from './bars'
 import { MARKET_CONTEXT } from './live'
-import { DEMO_PRESETS, DEMO_WATCHLIST, scannerSnapshot } from './market'
+import { DEMO_PRESETS, scannerSnapshot } from './market'
 import { newsFeed } from './news'
+import { DemoWatchlist } from './watchlist'
 
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+const WATCHLIST_PATH = '/api/watchlist'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -29,8 +31,42 @@ function isBackend(path: string): boolean {
   return path === '/health' || path.startsWith('/api/')
 }
 
-function answer(url: URL, start: number, now: number): Response {
+/** The `symbol` of a JSON request body, or "" when there's none. */
+function symbolFromBody(body: BodyInit | null | undefined): string {
+  if (typeof body !== 'string') return ''
+  try {
+    const parsed: unknown = JSON.parse(body)
+    if (typeof parsed === 'object' && parsed !== null && 'symbol' in parsed) {
+      return typeof parsed.symbol === 'string' ? parsed.symbol : ''
+    }
+  } catch {
+    // not JSON: treated as no symbol
+  }
+  return ''
+}
+
+function watchlistAnswer(url: URL, init: RequestInit | undefined, watchlist: DemoWatchlist) {
+  const method = (init?.method ?? 'GET').toUpperCase()
+  if (method === 'POST') {
+    const problem = watchlist.add(symbolFromBody(init?.body))
+    if (problem) return json({ detail: problem }, 422)
+  } else if (method === 'DELETE') {
+    watchlist.remove(decodeURIComponent(url.pathname.slice(WATCHLIST_PATH.length + 1)))
+  }
+  return json({ symbols: watchlist.symbols })
+}
+
+function answer(
+  url: URL,
+  init: RequestInit | undefined,
+  start: number,
+  now: number,
+  watchlist: DemoWatchlist,
+): Response {
   const params = url.searchParams
+  if (url.pathname === WATCHLIST_PATH || url.pathname.startsWith(`${WATCHLIST_PATH}/`)) {
+    return watchlistAnswer(url, init, watchlist)
+  }
   switch (url.pathname) {
     case '/health': {
       const health: HealthResponse = {
@@ -42,7 +78,7 @@ function answer(url: URL, start: number, now: number): Response {
       return json(health)
     }
     case '/api/live/config': {
-      const config: LiveConfig = { watchlist: DEMO_WATCHLIST, market_context: MARKET_CONTEXT }
+      const config: LiveConfig = { watchlist: watchlist.symbols, market_context: MARKET_CONTEXT }
       return json(config)
     }
     case '/api/scanner/presets':
@@ -71,6 +107,7 @@ export function createDemoFetch(
   start: number,
   realFetch: Fetch,
   clock: () => number = Date.now,
+  watchlist: DemoWatchlist = new DemoWatchlist(),
 ): Fetch {
   return (input, init) => {
     const url = urlOf(input)
@@ -78,6 +115,6 @@ export function createDemoFetch(
     if (init?.signal?.aborted) {
       return Promise.reject(new DOMException('The request was aborted', 'AbortError'))
     }
-    return Promise.resolve(answer(url, start, clock()))
+    return Promise.resolve(answer(url, init, start, clock(), watchlist))
   }
 }
