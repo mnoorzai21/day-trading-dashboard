@@ -53,7 +53,7 @@ describe('watchlist session column', () => {
         market={{ session: 'regular', now: NOW }}
       />,
     )
-    expect(screen.getByText('No quotes 3h 40m')).toBeInTheDocument()
+    expect(screen.getByText('⏸ 3h 40m')).toBeInTheDocument()
     expect(screen.queryByText('Pre-market')).toBeNull()
   })
 

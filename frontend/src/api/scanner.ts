@@ -10,6 +10,8 @@ export interface ScannerRow {
   rvol: string | null
   spread_pct?: string | null
   change_5m_pct?: string | null // how much it moved in the last 5 minutes
+  volume_5m?: number | null // shares traded in the last 5 minutes
+  rvol_5m?: string | null // those 5 minutes vs. a normal 5 minutes
   float_shares?: number | null // null = unknown (shown as "?")
   country_code?: string | null // e.g. "CN"; null when there's no standard code
   country?: string | null // e.g. "China"; null until looked up

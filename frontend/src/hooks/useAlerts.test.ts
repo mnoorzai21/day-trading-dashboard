@@ -103,6 +103,10 @@ describe('useAlerts', () => {
 
     expect(result.current.alerts.map((a) => a.symbol)).toEqual(['STAR', 'EARLY'])
     expect(shown.map((n) => n.title)).toEqual(['STAR early mover +13.00%']) // only the checked kind
-    expect(result.current.kinds).toEqual({ five_pillars: true, early_mover: false })
+    expect(result.current.kinds).toEqual({
+      five_pillars: true,
+      early_mover: false,
+      momentum: false, // a kind added later starts with its default
+    })
   })
 })
