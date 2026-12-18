@@ -22,6 +22,27 @@ export function largeThreshold(trades: Trade[]): number {
   return Math.max(MIN_LARGE, Math.round(LARGE_MULTIPLE * typical))
 }
 
+/**
+ * A unique React key for each print (the list is newest first).
+ *
+ * Identical prints (same time, price and size) are normal, e.g. many 100-share lots in one
+ * second, so each repeat gets a counter. Counting from the OLDEST print keeps the keys of rows
+ * already on screen unchanged when a new print arrives on top. Duplicate keys would make React
+ * mix up rows or stop showing new ones.
+ */
+export function tradeKeys(trades: Trade[]): string[] {
+  const seen = new Map<string, number>()
+  const keys = new Array<string>(trades.length)
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const trade = trades[i]
+    const base = `${trade.time}-${trade.price}-${trade.size}`
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    keys[i] = `${base}-${count}`
+  }
+  return keys
+}
+
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
   minute: '2-digit',

@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useTape } from '../hooks/useTape'
 import { displayPrice } from '../lib/book'
-import { formatTradeTime, largeThreshold } from '../lib/tape'
+import { formatTradeTime, largeThreshold, tradeKeys } from '../lib/tape'
 
 interface TimeAndSalesProps {
   symbol: string
@@ -12,6 +12,8 @@ interface TimeAndSalesProps {
 export function TimeAndSales({ symbol }: TimeAndSalesProps) {
   const { trades, status } = useTape(symbol)
   const threshold = useMemo(() => largeThreshold(trades), [trades])
+  // Identical prints are common, so keys need a counter to stay unique
+  const keys = useMemo(() => tradeKeys(trades), [trades])
 
   if (trades.length === 0) {
     const text = status === 'reconnecting' ? 'Reconnecting…' : `Waiting for ${symbol} trades…`
@@ -38,9 +40,9 @@ export function TimeAndSales({ symbol }: TimeAndSalesProps) {
             </tr>
           </thead>
           <tbody>
-            {trades.map((trade) => (
+            {trades.map((trade, index) => (
               <tr
-                key={`${trade.time}-${trade.price}-${trade.size}`}
+                key={keys[index]}
                 className={`tape-${trade.side}${trade.size >= threshold ? ' tape-large' : ''}`}
               >
                 <td>{formatTradeTime(trade.time)}</td>

@@ -52,20 +52,22 @@ function answers(...bodies: unknown[]) {
 }
 
 describe('useAlerts', () => {
-  it('starts from now, then announces each new alert', async () => {
+  it('lists earlier alerts silently, then announces each new alert', async () => {
     const fetchMock = answers(
-      { latest_id: 5, alerts: [alert(5, 'OLD')] }, // before the page opened: not replayed
+      { latest_id: 5, alerts: [alert(5, 'OLD')] }, // before the page opened: listed, not announced
       { latest_id: 6, alerts: [alert(6, 'NEW')] },
     )
     const onOpen = vi.fn()
     const { result } = renderHook(() => useAlerts(onOpen))
 
     await act(() => vi.advanceTimersByTimeAsync(0)) // first answer
-    expect(result.current.alerts).toEqual([])
+    expect(result.current.alerts.map((a) => a.symbol)).toEqual(['OLD'])
+    expect(result.current.unseen).toBe(0)
+    expect(shown).toEqual([]) // no notification for what happened before the page opened
 
     await act(() => vi.advanceTimersByTimeAsync(ALERTS_POLL_MS)) // next poll
     expect(fetchMock).toHaveBeenLastCalledWith('/api/alerts?after=5', expect.anything())
-    expect(result.current.alerts.map((a) => a.symbol)).toEqual(['NEW'])
+    expect(result.current.alerts.map((a) => a.symbol)).toEqual(['NEW', 'OLD'])
     expect(result.current.unseen).toBe(1)
     expect(shown.map((n) => n.title)).toEqual(['NEW early mover +13.00%'])
 

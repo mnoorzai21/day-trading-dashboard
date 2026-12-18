@@ -5,8 +5,9 @@ Two alerts, both skipping negative news (offerings, dilution, reverse splits...)
 - five_pillars: a stock passes all 5 pillars, with news at most FRESH_NEWS old.
 
 - Once per stock, alert kind and trading day.
-- The first sweep after startup only records what's already there, so opening the app
-  doesn't fire a burst of alerts for stocks that were already moving.
+- The first sweep after startup makes its alerts quiet: they're listed, so a stock that was
+  already running when the app started isn't missed, but they don't chime or pop up, so
+  opening the app is calm.
 - Each alert gets an increasing id; clients ask for "everything after the last id I saw".
 """
 
@@ -26,6 +27,8 @@ AlertKind = Literal["early_mover", "five_pillars"]
 # the 5 Pillars alert needs news at most this old
 FRESH_NEWS = timedelta(hours=1)
 
+STARTUP_NOTE = "Already passing when the app started"
+
 
 @dataclass(frozen=True)
 class Alert:
@@ -35,6 +38,8 @@ class Alert:
     title: str  # e.g. "⭐ SKIL 5 Pillars +99.44%"
     body: str  # e.g. "Float 4.8M · RVol 314.00x · news 6m ago · [FDA] ..."
     created_at: datetime
+    # listed, but no sound or notification (found on the first sweep)
+    quiet: bool = False
 
 
 def _not_negative(article: NewsItem | None) -> bool:
@@ -77,7 +82,7 @@ class AlertCenter:
         five_pillars: Iterable[ScanRow],
         headlines: Mapping[str, NewsItem],
     ) -> list[Alert]:
-        """Record one sweep. Returns the alerts it created (none on the first sweep)."""
+        """Record one sweep. Returns the alerts it created (quiet ones on the first sweep)."""
         day = trade_date(now)
         created: list[Alert] = []
 
@@ -113,9 +118,7 @@ class AlertCenter:
                 body=" · ".join(part for part in parts if part),
             )
 
-        if not self._primed:
-            self._primed = True
-            return []
+        self._primed = True
         return created
 
     def _add(
@@ -132,9 +135,11 @@ class AlertCenter:
         if key in self._sent:
             return
         self._sent.add(key)
-        if not self._primed:
-            return  # first sweep: remember it, but don't alert
-        alert = Alert(self._next_id, kind, symbol, title, body, now)
+        quiet = not self._primed  # the first sweep: it was already passing at startup
+        if quiet:
+            body = f"{STARTUP_NOTE} · {body}"
+        alert = Alert(self._next_id, kind, symbol,
+                      title, body, now, quiet=quiet)
         self._next_id += 1
         self._alerts.append(alert)
         created.append(alert)

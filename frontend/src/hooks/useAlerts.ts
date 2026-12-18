@@ -44,7 +44,11 @@ export interface AlertsState {
   test: () => void // a fake alert, to check sound and notifications work
 }
 
-/** Polls for new alerts; checked kinds chime and show a desktop notification. */
+/**
+ * Polls for new alerts; checked kinds chime and show a desktop notification.
+ * Alerts from before the page opened, and quiet ones (already passing when the backend
+ * started), are listed without a sound, so nothing is missed and nothing is replayed loudly.
+ */
 export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [unseen, setUnseen] = useState(0)
@@ -73,10 +77,15 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    let after: number | null = null // null until the first answer: then start from "now"
+    let after: number | null = null // null until the first answer
+
+    function list(fresh: Alert[]) {
+      const newestFirst = [...fresh].reverse()
+      setAlerts((previous) => [...newestFirst, ...previous].slice(0, KEEP))
+    }
 
     function announce(fresh: Alert[]) {
-      const wanted = fresh.filter((alert) => kindsRef.current[alert.kind])
+      const wanted = fresh.filter((alert) => !alert.quiet && kindsRef.current[alert.kind])
       if (wanted.length === 0) return
       playChime()
       for (const alert of wanted) {
@@ -88,12 +97,13 @@ export function useAlerts(onOpen?: (symbol: string) => void): AlertsState {
       try {
         const body = await fetchAlerts(after ?? 0, controller.signal)
         if (after === null) {
-          after = body.latest_id // don't replay alerts from before this page opened
+          // First answer: list what happened before this page opened, without a sound
+          after = body.latest_id
+          list(body.alerts)
         } else if (body.alerts.length > 0) {
           after = body.alerts[body.alerts.length - 1].id
           announce(body.alerts)
-          const newestFirst = [...body.alerts].reverse()
-          setAlerts((previous) => [...newestFirst, ...previous].slice(0, KEEP))
+          list(body.alerts)
           setUnseen((count) => count + body.alerts.length)
         }
       } catch {
