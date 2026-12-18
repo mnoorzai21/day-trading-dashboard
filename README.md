@@ -4,7 +4,7 @@
 
 A real-time day trading dashboard for small-cap momentum stocks. It scans every US common stock every 30 seconds for the **5 Pillars** setup, streams live quotes, charts, Level 2 and Time & Sales from the Schwab Trader API, classifies breaking news, and alerts with sound and desktop notifications. Built with Python (FastAPI) and React (TypeScript), entirely with free tools and data.
 
-**Live demo:** _coming soon_ (runs in the browser on simulated data, no keys needed)
+**Live demo:** [day-trading-dashboard-three.vercel.app](https://day-trading-dashboard-three.vercel.app/) (runs in the browser on simulated data, no keys needed)
 
 ![The dashboard in demo mode: watchlist, chart with key levels, scanner, Level 2, Time & Sales and news](docs/screenshots/dashboard.png)
 
