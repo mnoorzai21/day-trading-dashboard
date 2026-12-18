@@ -33,16 +33,28 @@ function RemoveButton({ symbol, onRemove }: { symbol: string; onRemove: Change }
   )
 }
 
-/** The current session, or "No quotes 3h 40m" when this symbol's quotes stopped. */
+/**
+ * The current session, or a warning: "⏸ Halted" (the broker says so, shown at once), or
+ * "⏸ 3h 40m" when this symbol's quotes stopped (halted, or not trading in this session).
+ */
 function SessionCell({
   session,
   age,
   stale,
+  halted,
 }: {
   session: Session
   age: number | null
   stale: boolean
+  halted: boolean
 }) {
+  if (halted) {
+    return (
+      <td className="session-halted" title="Trading in this stock is halted.">
+        ⏸ Halted
+      </td>
+    )
+  }
   if (stale && age !== null) {
     return (
       <td
@@ -76,9 +88,10 @@ function WatchlistRow({
   const session = market?.session ?? m.session
   const age = market ? quoteAge(m.updated_at, market.now) : null
   const stale = isStale(age, market?.session ?? null)
+  const halted = m.halted === true
 
   return (
-    <tr className={stale ? 'stale' : undefined}>
+    <tr className={halted || stale ? 'stale' : undefined}>
       <th scope="row">{m.symbol}</th>
       {/* A new key on each price change restarts the flash animation */}
       <td key={row.tick} className={`num ${flash}`}>
@@ -99,7 +112,7 @@ function WatchlistRow({
       </td>
       <td className="num">{formatRatio(m.rvol)}</td>
       <td className="num">{formatVolume(m.session_volume)}</td>
-      <SessionCell session={session} age={age} stale={stale} />
+      <SessionCell session={session} age={age} stale={stale} halted={halted} />
       {onRemove && <RemoveButton symbol={m.symbol} onRemove={onRemove} />}
     </tr>
   )

@@ -80,3 +80,9 @@
   color: #f59e0b;
   cursor: help;
 }
+
+.watchlist .session-halted {
+  color: #f87171;
+  font-weight: 600;
+  cursor: help;
+}

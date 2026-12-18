@@ -15,6 +15,13 @@ const STATUS_LABELS: Record<string, string> = {
   error: 'Error',
 }
 
+// The tag at the end of each alert line
+const KIND_TAGS: Record<Alert['kind'], string> = {
+  five_pillars: '⭐ 5 Pillars',
+  early_mover: '🟢 Early mover',
+  momentum: '🚀 Momentum',
+}
+
 interface NewsPanelProps {
   symbol: string // the chart's symbol
   onSelect?: (symbol: string) => void // chart a symbol from its badge
@@ -171,7 +178,7 @@ function AlertList({
       {state.alerts.length === 0 ? (
         <p className="news-note">
           No alerts yet. They appear when a stock passes all 5 Pillars with positive news from the
-          last hour, or first enters Early movers with today's news.
+          last hour, first enters Early movers with today's news, or spikes in Momentum spikes.
         </p>
       ) : (
         <ul className="news-list">
@@ -221,9 +228,7 @@ function AlertRow({ alert, onSelect }: { alert: Alert; onSelect?: (symbol: strin
       <span className="news-headline" title={alert.body}>
         <strong>{alert.title}</strong> {alert.body}
       </span>
-      <span className={`alert-kind ${alert.kind}`}>
-        {alert.kind === 'five_pillars' ? '⭐ 5 Pillars' : '🟢 Early mover'}
-      </span>
+      <span className={`alert-kind ${alert.kind}`}>{KIND_TAGS[alert.kind]}</span>
     </li>
   )
 }

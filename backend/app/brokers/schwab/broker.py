@@ -52,6 +52,7 @@ STREAM_FIELDS = [
     _Fields.TOTAL_VOLUME,
     _Fields.QUOTE_TIME_MILLIS,
     _Fields.TRADE_TIME_MILLIS,
+    _Fields.SECURITY_STATUS,  # "Normal", "Halted" or "Closed"
 ]
 
 # Seconds to wait between reconnect attempts; give up after the last one
@@ -67,6 +68,11 @@ def _decimal(value: Any) -> Decimal | None:
 def _from_millis(value: Any) -> datetime:
     """Schwab sends times as milliseconds since 1970 (UTC)."""
     return datetime.fromtimestamp(value / 1000, UTC)
+
+
+def is_halted(status: Any) -> bool:
+    """Schwab's security status is "Normal", "Halted" or "Closed"; only "Halted" is a halt."""
+    return isinstance(status, str) and status.strip().lower() == "halted"
 
 
 def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
@@ -88,6 +94,7 @@ def parse_quotes(payload: dict[str, Any], now: datetime) -> dict[str, Quote]:
             volume=int(data.get("totalVolume") or 0),
             average_volume=int(average) if average else None,
             timestamp=_from_millis(quote_time) if quote_time else now,
+            halted=is_halted(data.get("securityStatus")),
         )
         quotes[quote.symbol] = quote
     return quotes
@@ -152,14 +159,18 @@ def merge_level_one(
         previous_close=_decimal(latest.get("CLOSE_PRICE")),
         volume=int(latest.get("TOTAL_VOLUME") or 0),
         timestamp=_from_millis(quote_time) if quote_time else now,
+        halted=is_halted(latest.get("SECURITY_STATUS")),
     )
 
 
 def _same_values(previous: Quote | None, current: Quote) -> bool:
-    """True if nothing we display (bid, ask, last, volume) changed."""
+    """True if nothing we display (bid, ask, last, volume, halted) changed.
+
+    The halt flag counts: when a stock halts, often only its status changes.
+    """
     return previous is not None and (
-        (previous.bid, previous.ask, previous.last, previous.volume)
-        == (current.bid, current.ask, current.last, current.volume)
+        (previous.bid, previous.ask, previous.last, previous.volume, previous.halted)
+        == (current.bid, current.ask, current.last, current.volume, current.halted)
     )
 
 
