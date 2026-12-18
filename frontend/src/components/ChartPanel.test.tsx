@@ -32,6 +32,7 @@ function renderPanel(symbols: string[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers() // undo a pinned clock, if a test set one
 })
 
 describe('ChartPanel', () => {
@@ -81,6 +82,11 @@ describe('ChartPanel', () => {
   })
 
   it('draws VWAP and the pre-market lines on 1m', async () => {
+    // Which day's levels to draw depends on "now", so pin it to this test's day:
+    // Dec 9, 11:00 AM ET (pre-market and the opening range are both done).
+    // Only Date is faked: waitFor needs real timers.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T16:00:00Z'))
     const bars: Bar[] = [
       { ...BAR, start: '2026-12-09T10:00:00Z', high: '721.00', low: '719.00', close: '720.00' },
       { ...BAR, start: '2026-12-09T14:30:00Z', high: '722.00', low: '720.00', close: '721.00' },
