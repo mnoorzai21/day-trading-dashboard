@@ -170,8 +170,8 @@ function AlertList({
       </div>
       {state.alerts.length === 0 ? (
         <p className="news-note">
-          No alerts yet. They appear when a stock first enters Early movers with today&apos;s news,
-          or news arrives for a stock passing 3+ pillars.
+          No alerts yet. They appear when a stock passes all 5 Pillars with positive news from the
+          last hour, or first enters Early movers with today's news.
         </p>
       ) : (
         <ul className="news-list">
