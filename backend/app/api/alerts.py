@@ -19,10 +19,11 @@ class AlertOut(BaseModel):
     title: str
     body: str
     created_at: datetime
+    quiet: bool = False  # already passing when the app started: list it, but don't chime
 
 
 class AlertsResponse(BaseModel):
-    latest_id: int  # a new client starts here, so it only hears alerts from now on
+    latest_id: int  # the newest alert's id; clients ask for alerts after the last one they saw
     alerts: list[AlertOut]
 
 
@@ -43,6 +44,7 @@ def get_alerts(
                 title=a.title,
                 body=a.body,
                 created_at=a.created_at,
+                quiet=a.quiet,
             )
             for a in center.after(after)
         ],

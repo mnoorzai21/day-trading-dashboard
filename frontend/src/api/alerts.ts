@@ -14,6 +14,7 @@ export interface Alert {
   title: string // e.g. "SPWH early mover +12.40%"
   body: string
   created_at: string // ISO time in UTC
+  quiet?: boolean // already passing when the backend started: listed, but no sound
 }
 
 export interface AlertsResponse {

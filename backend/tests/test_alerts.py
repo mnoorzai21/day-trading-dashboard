@@ -39,12 +39,37 @@ def _primed() -> AlertCenter:
     return center
 
 
-def test_the_first_sweep_only_remembers_what_is_there() -> None:
+def test_the_first_sweep_lists_what_is_already_there_quietly() -> None:
     center = AlertCenter()
 
-    assert center.update(NOW, [_row("OLD")], [_row("OLD")], {
-                         "OLD": _article("OLD")}) == []
-    assert center.latest_id == 0
+    created = center.update(NOW, [_row("OLD")], [_row("OLD")], {
+                            "OLD": _article("OLD")})
+
+    assert [(alert.kind, alert.quiet) for alert in created] == [
+        ("early_mover", True),
+        ("five_pillars", True),
+    ]
+    assert created[1].body.startswith(
+        "Already passing when the app started · Float 4.8M")
+    assert center.latest_id == 2
+
+
+def test_a_quiet_alert_still_counts_as_sent_today() -> None:
+    center = AlertCenter()
+    news = {"OLD": _article("OLD")}
+    center.update(NOW, [_row("OLD")], [], news)
+
+    assert center.update(NOW + timedelta(minutes=1),
+                         [_row("OLD")], [], news) == []
+
+
+def test_alerts_after_the_first_sweep_are_not_quiet() -> None:
+    center = _primed()
+
+    [alert] = center.update(NOW, [_row("NEW")], [], {"NEW": _article("NEW")})
+
+    assert alert.quiet is False
+    assert not alert.body.startswith("Already passing")
 
 
 def test_an_early_mover_alerts_once_with_its_catalyst() -> None:
@@ -129,3 +154,4 @@ def test_api_returns_alerts_after_an_id() -> None:
 
     assert body["latest_id"] == 2
     assert [alert["symbol"] for alert in body["alerts"]] == ["BBB"]
+    assert body["alerts"][0]["quiet"] is False
