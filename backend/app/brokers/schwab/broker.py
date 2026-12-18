@@ -28,6 +28,7 @@ from app.brokers.models import (
 from app.brokers.rate_limit import RateLimiter
 from app.brokers.schwab.auth import load_client
 from app.brokers.schwab.book import BookFocus, BookPicker, parse_book
+from app.brokers.symbols import StreamSymbols
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -167,6 +168,7 @@ def shared_rate_limiter() -> RateLimiter:
     """One limiter for every Schwab REST call in this app (Schwab allows ~120 per minute)."""
     return RateLimiter(get_settings().schwab_requests_per_minute, period=60)
 
+
 class SchwabBroker(BrokerAdapter):
     """Market data from the Schwab Trader API. Orders and account data come in later PRs."""
 
@@ -237,8 +239,10 @@ class SchwabBroker(BrokerAdapter):
         Schwab allows a single streaming connection per account, so books share it with quotes.
         Only this loop changes subscriptions (between messages), so no two tasks ever use the
         connection at once. After a reconnect, quotes and the focused book are subscribed again.
+        Pass a StreamSymbols to change the symbols while streaming (e.g. watchlist edits).
         """
-        keys = [symbol.strip().upper() for symbol in symbols]
+        wanted = symbols if isinstance(
+            symbols, StreamSymbols) else StreamSymbols(symbols)
         client = self.client  # fails fast if not connected
         state: dict[str, dict[str, Any]] = {}
         pending: deque[Quote | OrderBook] = deque()
@@ -253,9 +257,9 @@ class SchwabBroker(BrokerAdapter):
                     pending.append(quote)
 
         def on_book(message: dict[str, Any]) -> None:
-            wanted = focus.symbol if focus is not None else None
+            current = focus.symbol if focus is not None else None
             for entry in message.get("content", []):
-                if entry.get("key") != wanted:
+                if entry.get("key") != current:
                     continue  # e.g. a late book for the symbol we just switched away from
                 book = parse_book(message.get("service", ""), entry)
                 if picker.accept(book):
@@ -271,10 +275,23 @@ class SchwabBroker(BrokerAdapter):
                 stream.add_nyse_book_handler(on_book)
             book_symbol: str | None = None  # what THIS connection is subscribed to
             extra_symbol: str | None = None  # a focused symbol that isn't on the watchlist
+            # the symbols THIS connection streams (besides the extra)
+            keys = list(wanted)
+            applied = wanted.version
             try:
                 await stream.login()
                 await stream.level_one_equity_subs(keys, fields=STREAM_FIELDS)
                 while True:
+                    if wanted.version != applied:
+                        new_keys, applied = list(wanted), wanted.version
+                        extra_symbol = await self._switch_watchlist(
+                            stream,
+                            keys,
+                            new_keys,
+                            extra_symbol,
+                            focus.symbol if focus is not None else None,
+                        )
+                        keys = new_keys
                     if focus is not None and focus.symbol != book_symbol:
                         book_symbol = await self._switch_book(stream, book_symbol, focus.symbol)
                         extra_symbol = await self._switch_extra(
@@ -296,6 +313,34 @@ class SchwabBroker(BrokerAdapter):
             finally:
                 with suppress(*_CONNECTION_ERRORS):
                     await stream.logout()
+
+    @staticmethod
+    async def _switch_watchlist(
+        stream: Any,
+        old: Sequence[str],
+        new: Sequence[str],
+        extra: str | None,
+        focused: str | None,
+    ) -> str | None:
+        """Move this connection's Level 1 from `old` to `new` with ADD and UNSUBS.
+
+        SUBS would replace every subscription, dropping the focused symbol too. A focused symbol
+        that leaves the watchlist stays subscribed as the extra; one that joins it stops being
+        the extra (so switching charts later won't unsubscribe it). Returns the new extra.
+        """
+        subscribed = {*old, *([extra] if extra is not None else [])}
+        removed = [
+            symbol for symbol in old if symbol not in new and symbol != focused]
+        added = [symbol for symbol in new if symbol not in subscribed]
+        if removed:
+            await stream.level_one_equity_unsubs(removed)
+        if added:
+            await stream.level_one_equity_add(added, fields=STREAM_FIELDS)
+        if extra is not None and extra in new:
+            return None
+        if focused is not None and focused in old and focused not in new:
+            return focused
+        return extra
 
     @staticmethod
     async def _switch_extra(
@@ -330,12 +375,14 @@ class SchwabBroker(BrokerAdapter):
     @staticmethod
     def _json(response: Any, what: str) -> dict[str, Any]:
         if response.status_code != 200:
-            raise BrokerError(f"schwab: {what} request failed with HTTP {response.status_code}")
+            raise BrokerError(
+                f"schwab: {what} request failed with HTTP {response.status_code}")
         try:
             return response.json()
         except ValueError as exc:  # json.JSONDecodeError is a ValueError
             # Schwab sometimes answers 200 with an empty body; treat it as a failed request.
-            raise BrokerError(f"schwab: {what} returned an invalid (non-JSON) response") from exc
+            raise BrokerError(
+                f"schwab: {what} returned an invalid (non-JSON) response") from exc
 
     # Coming in later PRs
     async def place_order(self, request: OrderRequest) -> Order:

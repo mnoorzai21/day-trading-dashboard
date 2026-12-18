@@ -16,12 +16,15 @@ from app.api.live import router as live_router
 from app.api.news import router as news_router
 from app.api.routes import router
 from app.api.scanner import router as scanner_router
+from app.api.watchlist import router as watchlist_router
 from app.brokers.schwab.broker import SchwabBroker
 from app.config import get_settings
 from app.live.service import LiveService
+from app.live.watchlist import Watchlist, stream_symbols
 from app.news.service import NewsService
 from app.scanner.service import ScannerService
 from app.storage.migrate import migrate
+from app.storage.watchlist import WatchlistStore
 from app.universe.countries import CountryResolver
 
 
@@ -30,6 +33,7 @@ def create_app(
     run_migrations: bool = True,
     scanner: ScannerService | None = None,
     news: NewsService | None = None,
+    watchlist_store: WatchlistStore | None = None,
 ) -> FastAPI:
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
@@ -37,14 +41,22 @@ def create_app(
         broker_factory=SchwabBroker, country_lookup=CountryResolver()
     )
     news_service = news or NewsService()
+    # Until the database is ready, the watchlist reads the WATCHLIST setting and saves nothing.
+    watchlist = Watchlist(watchlist_store, service)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings = get_settings()
         if run_migrations:
             migrate()
+            if watchlist_store is None:
+                # Only now does the watchlist table exist, so only now may it be used
+                watchlist.attach(WatchlistStore())
         if settings.live_feed_enabled:
-            service.start(settings.live_symbols)
+            service.start(
+                stream_symbols(watchlist.symbols(settings),
+                               settings.market_context_symbols)
+            )
             scanner_service.start()
             news_service.start()
         try:
@@ -63,12 +75,14 @@ def create_app(
     app.state.live = service
     app.state.scanner = scanner_service
     app.state.news = news_service
+    app.state.watchlist = watchlist
     app.include_router(router)
     app.include_router(live_router)
     app.include_router(bars_router)
     app.include_router(scanner_router)
     app.include_router(news_router)
     app.include_router(alerts_router)
+    app.include_router(watchlist_router)
     return app
 
 

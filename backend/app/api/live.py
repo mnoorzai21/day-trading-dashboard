@@ -79,10 +79,11 @@ def live_snapshot(request: Request) -> list[SymbolMetrics]:
 
 
 @router.get("/api/live/config", response_model=LiveConfig, tags=["live"])
-def live_config(settings: SettingsDep) -> LiveConfig:
-    """Which symbols belong to the watchlist and which to the market context bar."""
+def live_config(request: Request, settings: SettingsDep) -> LiveConfig:
+    """Which symbols belong to the watchlist (editable, see /api/watchlist) and which to the
+    market context bar."""
     return LiveConfig(
-        watchlist=settings.watchlist_symbols,
+        watchlist=request.app.state.watchlist.symbols(settings),
         market_context=settings.market_context_symbols,
     )
 
