@@ -14,14 +14,18 @@ const KEEP = 20 // alerts shown in the list
 const KINDS_KEY = 'alerts:kinds'
 
 export type AlertKinds = Record<AlertKind, boolean>
-const ALL_ON: AlertKinds = { five_pillars: true, early_mover: true }
+// Momentum spikes starts off: no-news moves are noisier and can reverse as fast as they started
+const DEFAULT_KINDS: AlertKinds = { five_pillars: true, early_mover: true, momentum: false }
 
 function loadKinds(): AlertKinds {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KINDS_KEY) ?? 'null')
-    return typeof saved === 'object' && saved !== null ? { ...ALL_ON, ...saved } : ALL_ON
+    // Saved choices win; a kind added since (like momentum) gets its default
+    return typeof saved === 'object' && saved !== null
+      ? { ...DEFAULT_KINDS, ...saved }
+      : DEFAULT_KINDS
   } catch {
-    return ALL_ON
+    return DEFAULT_KINDS
   }
 }
 

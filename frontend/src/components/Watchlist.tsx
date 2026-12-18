@@ -49,7 +49,7 @@ function SessionCell({
         className="session-stale"
         title={`No new quotes for ${formatQuiet(age)}. The stock may be halted, or not trading in this session.`}
       >
-        No quotes {formatQuiet(age)}
+        ⏸ {formatQuiet(age)}
       </td>
     )
   }

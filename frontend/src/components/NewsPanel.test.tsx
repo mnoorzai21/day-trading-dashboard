@@ -101,7 +101,7 @@ describe('NewsPanel', () => {
       enable,
       markSeen: vi.fn(),
       test: vi.fn(),
-      kinds: { five_pillars: true, early_mover: true },
+      kinds: { five_pillars: true, early_mover: true, momentum: false },
       toggle: vi.fn(),
     }
     render(<NewsPanel symbol="SPWH" onSelect={onSelect} alerts={alerts} />)

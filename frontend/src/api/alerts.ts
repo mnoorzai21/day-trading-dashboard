@@ -1,10 +1,11 @@
 // GET /api/alerts?after=<id>: alerts newer than the last one this page saw.
 
-export type AlertKind = 'early_mover' | 'five_pillars'
+export type AlertKind = 'early_mover' | 'five_pillars' | 'momentum'
 
 export const ALERT_KINDS: { kind: AlertKind; label: string }[] = [
   { kind: 'five_pillars', label: '⭐ 5 Pillars + fresh news' },
   { kind: 'early_mover', label: '🟢 Early movers' },
+  { kind: 'momentum', label: '🚀 Momentum spikes' },
 ]
 
 export interface Alert {
