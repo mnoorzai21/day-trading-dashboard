@@ -70,7 +70,12 @@ export default function App() {
           }
           scanner={
             <Panel title="Scanner">
-              <Scanner selected={chartSymbol} onSelect={setPicked} />
+              <Scanner
+                selected={chartSymbol}
+                onSelect={setPicked}
+                watched={watched}
+                onWatch={watchlist.add}
+              />
             </Panel>
           }
           level2={

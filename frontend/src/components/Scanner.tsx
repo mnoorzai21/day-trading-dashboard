@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
 import { formatAge, formatChange, formatRvol, formatVolume } from '../lib/scanner'
+import './ScannerWatch.css'
 
 const DEFAULT_PRESET = 'five-pillars'
 const EARLY_MOVERS = 'early-movers' // 5-minute rule, and news in two tiers (today / older)
@@ -41,9 +42,11 @@ function savePreset(id: string) {
 interface ScannerProps {
   selected?: string // the chart's symbol, highlighted when it's in the list
   onSelect?: (symbol: string) => void
+  watched?: string[] | null // the watchlist's symbols: they show ✓ instead of +
+  onWatch?: (symbol: string) => Promise<boolean> // adds a "+" to each row
 }
 
-export function Scanner({ selected, onSelect }: ScannerProps) {
+export function Scanner({ selected, onSelect, watched, onWatch }: ScannerProps) {
   const [chosen, setChosen] = useState(loadPreset)
   const presets = useScannerPresets()
   // A saved preset that no longer exists falls back to the default
@@ -80,6 +83,8 @@ export function Scanner({ selected, onSelect }: ScannerProps) {
         offline={offline}
         selected={selected}
         onSelect={onSelect}
+        watched={watched}
+        onWatch={onWatch}
         mode={modeOf(preset)}
       />
     </div>
@@ -92,7 +97,15 @@ interface ScannerBodyProps extends ScannerProps {
   mode: Mode
 }
 
-function ScannerBody({ snapshot, offline, selected, onSelect, mode }: ScannerBodyProps) {
+function ScannerBody({
+  snapshot,
+  offline,
+  selected,
+  onSelect,
+  watched,
+  onWatch,
+  mode,
+}: ScannerBodyProps) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
   }
@@ -107,7 +120,7 @@ function ScannerBody({ snapshot, offline, selected, onSelect, mode }: ScannerBod
   const fresh = early ? rows.filter((row) => row.fresh_news) : rows
   const older = early ? rows.filter((row) => !row.fresh_news) : []
   const columns = mode === 'standard' ? 7 : 8
-  const rowProps = { selected, onSelect, mode }
+  const rowProps = { selected, onSelect, watched, onWatch, mode }
 
   return (
     <>
@@ -187,7 +200,7 @@ interface RowProps extends ScannerProps {
   mode: Mode
 }
 
-function Row({ row, selected, onSelect, mode }: RowProps) {
+function Row({ row, selected, onSelect, watched, onWatch, mode }: RowProps) {
   return (
     <tr
       className={row.symbol === selected ? 'scanner-row selected' : 'scanner-row'}
@@ -197,6 +210,7 @@ function Row({ row, selected, onSelect, mode }: RowProps) {
         <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
           {row.symbol}
         </button>
+        <WatchButton symbol={row.symbol} watched={watched} onWatch={onWatch} />
         <Country row={row} />
         {row.miss && (
           <span className="miss-tag" title={row.miss_detail ?? row.miss}>
@@ -232,6 +246,40 @@ function Row({ row, selected, onSelect, mode }: RowProps) {
         <News row={row} />
       </td>
     </tr>
+  )
+}
+
+/** "+" adds the row's stock to the watchlist; "✓" when it's already there. */
+function WatchButton({
+  symbol,
+  watched,
+  onWatch,
+}: {
+  symbol: string
+  watched?: string[] | null
+  onWatch?: (symbol: string) => Promise<boolean>
+}) {
+  if (!onWatch) return null
+  if (watched?.includes(symbol)) {
+    return (
+      <span className="scanner-watched" title={`${symbol} is on your watchlist`}>
+        ✓
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="scanner-watch"
+      aria-label={`Add ${symbol} to the watchlist`}
+      title={`Add ${symbol} to the watchlist`}
+      onClick={(event) => {
+        event.stopPropagation() // adding isn't charting: the row's click stays out of it
+        void onWatch(symbol)
+      }}
+    >
+      +
+    </button>
   )
 }
 
