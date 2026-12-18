@@ -4,7 +4,8 @@
 import type { BookMessage } from '../api/book'
 import type { LiveMessage } from '../api/live'
 import type { TapeMessage } from '../api/tape'
-import { LIVE_SYMBOLS, TRADE_MS, bookAt, metricsFor, recentTrades, tradeAt } from './live'
+import { MARKET_CONTEXT, TRADE_MS, bookAt, metricsFor, recentTrades, tradeAt } from './live'
+import { DemoWatchlist } from './watchlist'
 
 type Message = LiveMessage | TapeMessage | BookMessage
 
@@ -45,19 +46,22 @@ function tapeFeed(symbol: string, start: number): Feed {
   }
 }
 
-export function feedFor(path: string, start: number): Feed | null {
+export function feedFor(path: string, start: number, watchlist: DemoWatchlist): Feed | null {
   const [, root, kind, rawSymbol] = path.split('/') // "/ws/tape/NVQL" → "", "ws", "tape", "NVQL"
   if (root !== 'ws') return null
   if (kind === 'live') {
+    // Read the watchlist on every tick, so added symbols start streaming right away
+    const liveSymbols = () => [...new Set([...watchlist.symbols, ...MARKET_CONTEXT])]
     return {
       intervalMs: 400,
       opening: (now) => [
-        { type: 'snapshot', data: LIVE_SYMBOLS.map((symbol) => metricsFor(symbol, start, now)) },
+        { type: 'snapshot', data: liveSymbols().map((symbol) => metricsFor(symbol, start, now)) },
       ],
       // One symbol per tick, taking turns
-      tick: (now, count) => [
-        { type: 'update', data: metricsFor(LIVE_SYMBOLS[count % LIVE_SYMBOLS.length], start, now) },
-      ],
+      tick: (now, count) => {
+        const symbols = liveSymbols()
+        return [{ type: 'update', data: metricsFor(symbols[count % symbols.length], start, now) }]
+      },
     }
   }
   if (!rawSymbol) return null
@@ -73,7 +77,11 @@ export function feedFor(path: string, start: number): Feed | null {
   return null
 }
 
-export function createDemoWebSocket(start: number, clock: () => number = Date.now) {
+export function createDemoWebSocket(
+  start: number,
+  clock: () => number = Date.now,
+  watchlist: DemoWatchlist = new DemoWatchlist(),
+) {
   return class DemoWebSocket {
     static readonly CONNECTING = 0
     static readonly OPEN = 1
@@ -90,7 +98,7 @@ export function createDemoWebSocket(start: number, clock: () => number = Date.no
 
     constructor(url: string | URL) {
       this.url = String(url)
-      const feed = feedFor(new URL(this.url).pathname, start)
+      const feed = feedFor(new URL(this.url).pathname, start, watchlist)
       // Connect on the next turn, like a real socket, so the page can attach its handlers first
       this.#timer = setTimeout(() => {
         if (!feed) {

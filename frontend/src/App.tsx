@@ -12,6 +12,7 @@ import { Scanner } from './components/Scanner'
 import { useLiveConfig } from './hooks/useLiveConfig'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
 import { useAlerts } from './hooks/useAlerts'
+import { useWatchlist } from './hooks/useWatchlist'
 import { NewsPanel } from './components/NewsPanel'
 import { pickRows } from './live/rows'
 
@@ -19,14 +20,17 @@ export default function App() {
   const health = useHealth()
   const live = useLiveMetrics()
   const config = useLiveConfig(live.status === 'open')
+  // The config's list at first, then the backend's answer after each add or remove
+  const watchlist = useWatchlist(config?.watchlist)
+  const watched = watchlist.symbols
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
   // Alerts poll all the time, whatever tab is open; clicking one charts its stock
   const alerts = useAlerts(setPicked)
-  const chartSymbol = picked ?? config?.watchlist[0] ?? 'SPY'
+  const chartSymbol = picked ?? watched?.[0] ?? 'SPY'
 
-  const watchlistRows = config ? pickRows(live.rows, config.watchlist) : live.rows
+  const watchlistRows = watched ? pickRows(live.rows, watched) : live.rows
 
   return (
     <div className="app">
@@ -39,13 +43,21 @@ export default function App() {
         <DashboardLayout
           watchlist={
             <Panel title="Watchlist">
-              <Watchlist rows={watchlistRows} status={live.status} />
+              <Watchlist
+                rows={watchlistRows}
+                status={live.status}
+                symbols={watched}
+                onAdd={watchlist.add}
+                onRemove={watchlist.remove}
+                busy={watchlist.busy}
+                error={watchlist.error}
+              />
             </Panel>
           }
           chart={
             <Panel title="Chart">
               <ChartPanel
-                symbols={config?.watchlist ?? []}
+                symbols={watched ?? []}
                 symbol={chartSymbol}
                 onSymbolChange={setPicked}
                 latest={live.rows[chartSymbol]?.metrics}

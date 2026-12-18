@@ -1,0 +1,71 @@
+.watchlist-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.watchlist-add input {
+  width: 10ch;
+  padding: 3px 6px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+}
+
+.watchlist-add button {
+  padding: 3px 10px;
+  font: inherit;
+  color: inherit;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.watchlist-add button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.watchlist-error {
+  color: #f87171;
+  font-size: 12px;
+}
+
+.watchlist-remove {
+  padding: 0 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  opacity: 0.3; /* faint, but visible on touch screens with no hover */
+  cursor: pointer;
+}
+
+.watchlist tr:hover .watchlist-remove,
+.watchlist-remove:focus-visible {
+  opacity: 0.7;
+}
+
+.watchlist-remove:hover {
+  color: #f87171;
+  opacity: 1;
+}
+
+.watchlist .pending td {
+  font-style: italic;
+  opacity: 0.6;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
