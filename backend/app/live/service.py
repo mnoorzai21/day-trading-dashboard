@@ -9,6 +9,7 @@ from typing import Any
 from app.brokers.base import BrokerError
 from app.brokers.schwab.auth import SchwabAuthError
 from app.brokers.schwab.book import BookFocus
+from app.brokers.symbols import StreamSymbols
 from app.live.books import BookHub
 from app.live.feed import prepare_metrics, run_feed
 from app.live.state import LiveState
@@ -25,11 +26,18 @@ class LiveService:
         self.state = LiveState()
         self.books = BookHub(BookFocus())
         self.tape = TapeHub()
+        self.stream_symbols = StreamSymbols()  # the stream follows changes to this
         self.status = "stopped"
         self.error: str | None = None
-        self.symbols: list[str] = []
         self._broker_factory = broker_factory
         self._task: asyncio.Task[None] | None = None
+        self._broker: Any = None  # set while the feed runs
+        self._engine: MetricsEngine | None = None
+
+    @property
+    def symbols(self) -> list[str]:
+        """Everything the live feed streams: the watchlist plus the market context."""
+        return list(self.stream_symbols)
 
     @property
     def running(self) -> bool:
@@ -39,9 +47,34 @@ class LiveService:
         """Start streaming in the background. Does nothing if already running."""
         if self.running:
             return
-        self.symbols = [s.strip().upper() for s in symbols]
+        self.stream_symbols.set(symbols)
         self.error = None
         self._task = asyncio.create_task(self._run())
+
+    async def set_symbols(self, symbols: Sequence[str]) -> None:
+        """Change what the feed streams without restarting it.
+
+        New symbols get their history first, so RVol and VWAP are right from the first quote.
+        Removed symbols leave the live state, so the next snapshot no longer shows them.
+        """
+        wanted = StreamSymbols(symbols)
+        current = set(self.stream_symbols)
+        added = [symbol for symbol in wanted if symbol not in current]
+        if added and self._broker is not None and self._engine is not None:
+            await prepare_metrics(self._broker, self._engine, added)
+        for symbol in current - set(wanted):
+            self.state.remove(symbol)
+        self.stream_symbols.set(wanted)
+
+    async def quote_exists(self, symbol: str) -> bool | None:
+        """Whether the broker has a quote for this symbol; None if the feed isn't running to ask."""
+        if self._broker is None:
+            return None
+        try:
+            quotes = await self._broker.get_quotes([symbol])
+        except BrokerError:
+            return None
+        return symbol in quotes
 
     async def stop(self) -> None:
         """Cancel the background feed and wait for it to finish cleaning up."""
@@ -63,9 +96,12 @@ class LiveService:
         engine = MetricsEngine()
         try:
             async with self._broker_factory() as broker:
+                self._broker, self._engine = broker, engine
                 await prepare_metrics(broker, engine, self.symbols)
                 self.status = "streaming"
-                await run_feed(broker, engine, self.state, self.symbols, self.books, self.tape)
+                await run_feed(
+                    broker, engine, self.state, self.stream_symbols, self.books, self.tape
+                )
             self.status = "stopped"
         except (SchwabAuthError, BrokerError) as exc:
             self.status = "error"
@@ -75,3 +111,5 @@ class LiveService:
             self.status = "error"
             self.error = f"unexpected error: {exc!r}"
             logger.exception("Live feed crashed")
+        finally:
+            self._broker, self._engine = None, None
