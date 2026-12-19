@@ -27,6 +27,7 @@ from app.scanner.service import ScannerService
 from app.storage.migrate import migrate
 from app.storage.watchlist import WatchlistStore
 from app.universe.countries import CountryResolver
+from app.universe.filings import FilingsWatcher
 
 
 def create_app(
@@ -39,7 +40,9 @@ def create_app(
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
     scanner_service = scanner or ScannerService(
-        broker_factory=SchwabBroker, country_lookup=CountryResolver()
+        broker_factory=SchwabBroker,
+        country_lookup=CountryResolver(),
+        filings=FilingsWatcher(),
     )
     news_service = news or NewsService()
     # Until the database is ready, the watchlist reads the WATCHLIST setting and saves nothing.

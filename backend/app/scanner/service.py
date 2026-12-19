@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections import deque
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -19,6 +19,7 @@ from app.scanner.engine import ScanRow, build_rows, by_gain, matches
 from app.scanner.near_miss import Miss, near_miss
 from app.scanner.presets import EARLY_MOVERS, FIVE_PILLARS, MOMENTUM_SPIKES, PRESETS, Preset
 from app.storage.companies import Company, CompanyStore
+from app.storage.filings import DilutionFiling
 from app.storage.floats import FloatStore
 from app.storage.news import NewsStore
 from app.storage.tickers import TickerStore
@@ -56,6 +57,14 @@ class CountryLookup(Protocol):
     def resolve(self, symbols: Iterable[str], limit: int = 10) -> int: ...
 
 
+class FilingsLookup(Protocol):
+    """Checks symbols' dilution filings (blocking). FilingsWatcher, or a fake."""
+
+    def refresh(self, ciks: Mapping[str, str], limit: int = 10) -> int: ...
+
+    def recent(self) -> dict[str, DilutionFiling]: ...
+
+
 class ScannerService:
     """Sweeps the ticker universe every `interval` seconds and keeps each preset's matches."""
 
@@ -72,6 +81,7 @@ class ScannerService:
         batch_size: int = 500,
         clock: Callable[[], datetime] = _utc_now,
         alerts: AlertCenter | None = None,
+        filings: FilingsLookup | None = None,
     ) -> None:
         self._broker_factory = broker_factory
         self._store = store or TickerStore()
@@ -80,6 +90,8 @@ class ScannerService:
         self._news = news_store or NewsStore()
         # None: show stored countries, look up nothing
         self._country_lookup = country_lookup
+        # None: no dilution warnings
+        self._filings = filings
         self._interval = interval
         self._batch_size = batch_size
         self._clock = clock
@@ -96,6 +108,8 @@ class ScannerService:
         self.companies: dict[str, Company] = {}
         # newest article per matched symbol
         self.headlines: dict[str, NewsItem] = {}
+        # newest dilution filing (last 90 days) per checked symbol
+        self.dilution: dict[str, DilutionFiling] = {}
         self.scanned = 0
         self.updated_at: datetime | None = None
 
@@ -123,8 +137,8 @@ class ScannerService:
         return list(dict.fromkeys(symbols))
 
     async def sweep(self, source: QuoteSource) -> dict[str, list[ScanRow]]:
-        """Quote every stored ticker once, filter with each preset, add countries and headlines,
-        then check for alerts."""
+        """Quote every stored ticker once, filter with each preset, add countries, filings and
+        headlines, then check for alerts."""
         symbols = self._store.symbols()
         quotes: list[Quote] = []
         for start in range(0, len(symbols), self._batch_size):
@@ -162,6 +176,7 @@ class ScannerService:
         self.scanned = len(quotes)
         self.updated_at = now
         await self._update_countries()
+        await self._update_filings()
         self._update_headlines(now)
         self.alerts.update(
             now,
@@ -169,6 +184,7 @@ class ScannerService:
             five_pillars=self.results.get(FIVE_PILLARS.id, []),
             headlines=self.headlines,
             momentum=self.results.get(MOMENTUM_SPIKES.id, []),
+            dilution=self.dilution,
         )
         return self.results
 
@@ -193,6 +209,25 @@ class ScannerService:
                 logger.warning(
                     "Country lookup failed; retrying next sweep", exc_info=True)
         self.companies = self._companies.all()
+
+    async def _update_filings(self) -> None:
+        """Check matched stocks' dilution filings in a thread (it waits on the SEC).
+
+        Uses the CIKs the country lookup saved. A failed check never stops the scan.
+        """
+        if self._filings is None:
+            return
+        ciks = {
+            symbol: company.cik
+            for symbol in self._matched_symbols()
+            if (company := self.companies.get(symbol)) is not None and company.cik
+        }
+        try:
+            await asyncio.to_thread(self._filings.refresh, ciks)
+        except Exception:
+            logger.warning(
+                "Filings check failed; retrying next sweep", exc_info=True)
+        self.dilution = self._filings.recent()
 
     def _update_headlines(self, now: datetime) -> None:
         """The newest headline (last 3 days) for each matched symbol: a few small queries."""
