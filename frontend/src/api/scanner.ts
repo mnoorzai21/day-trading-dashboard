@@ -23,6 +23,9 @@ export interface ScannerRow {
   catalyst_tone?: 'positive' | 'neutral' | 'negative' | null
   miss?: string | null // near misses only: the missed pillar, e.g. "Float"
   miss_detail?: string | null // e.g. "Float 24.1M (max 20.0M)"
+  dilution_form?: string | null // newest dilution filing in 90 days, e.g. "S-3", "424B5"
+  dilution_filed?: string | null // its filing date, e.g. "2026-12-07"
+  dilution_url?: string | null // the filing on sec.gov
 }
 
 export interface ScannerSnapshot {

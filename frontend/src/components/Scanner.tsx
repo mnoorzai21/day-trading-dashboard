@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
+import { DilutionBadge } from './DilutionBadge'
 import { formatAge, formatChange, formatRvol, formatVolume } from '../lib/scanner'
 import './ScannerWatch.css'
 
@@ -138,7 +139,9 @@ function ScannerBody({
         <table className="scanner-table">
           <thead>
             <tr>
-              <th title="Symbol and headquarters country">Symbol</th>
+              <th title="Symbol, headquarters country, and 🔻 for a recent dilution filing">
+                Symbol
+              </th>
               <th>Last</th>
               <th>Chg%</th>
               {mode === 'momentum' ? (
@@ -212,6 +215,7 @@ function Row({ row, selected, onSelect, watched, onWatch, mode }: RowProps) {
         </button>
         <WatchButton symbol={row.symbol} watched={watched} onWatch={onWatch} />
         <Country row={row} />
+        <DilutionBadge row={row} />
         {row.miss && (
           <span className="miss-tag" title={row.miss_detail ?? row.miss}>
             {row.miss}

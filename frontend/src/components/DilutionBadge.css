@@ -1,0 +1,14 @@
+.dilution-tag {
+  margin-left: 4px;
+  font-size: 0.85em;
+  text-decoration: none;
+  cursor: help;
+}
+
+a.dilution-tag {
+  cursor: pointer;
+}
+
+.dilution-tag:hover {
+  filter: brightness(1.4);
+}
