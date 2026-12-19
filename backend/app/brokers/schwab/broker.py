@@ -57,6 +57,17 @@ STREAM_FIELDS = [
 
 # Seconds to wait between reconnect attempts; give up after the last one
 RECONNECT_DELAYS = (1, 2, 5, 10, 30)
+
+# Schwab sends something (quotes or heartbeats) every few seconds. Nothing at all for this
+# long means the connection is open but dead, so it's treated like a dropped one.
+STALL_SECONDS = 60.0
+
+
+class StreamStalled(ConnectionError):
+    """The stream stayed open but sent nothing for STALL_SECONDS."""
+
+
+# OSError covers StreamStalled
 _CONNECTION_ERRORS = (OSError, ConnectionClosed)
 
 
@@ -191,11 +202,13 @@ class SchwabBroker(BrokerAdapter):
         stream_factory: Callable[[Any], Any] = StreamClient,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rate_limiter: RateLimiter | None = None,
+        stall_seconds: float = STALL_SECONDS,
     ) -> None:
         self._client_factory = client_factory
         self._stream_factory = stream_factory
         self._sleep = sleep
         self._limiter = rate_limiter or shared_rate_limiter()
+        self._stall_seconds = stall_seconds
         self._client: Any = None
 
     @property
@@ -242,6 +255,14 @@ class SchwabBroker(BrokerAdapter):
                 if isinstance(event, Quote):
                     yield event
 
+    async def _next_message(self, stream: Any) -> None:
+        """Wait for the next message, but not forever: silence means a dead connection."""
+        try:
+            await asyncio.wait_for(stream.handle_message(), timeout=self._stall_seconds)
+        except TimeoutError as exc:
+            raise StreamStalled(
+                f"no data for {self._stall_seconds:.0f}s") from exc
+
     async def stream_market(
         self, symbols: Sequence[str], focus: BookFocus | None = None
     ) -> AsyncIterator[Quote | OrderBook]:
@@ -251,6 +272,7 @@ class SchwabBroker(BrokerAdapter):
         Only this loop changes subscriptions (between messages), so no two tasks ever use the
         connection at once. After a reconnect, quotes and the focused book are subscribed again.
         Pass a StreamSymbols to change the symbols while streaming (e.g. watchlist edits).
+        A connection that goes silent for STALL_SECONDS is reconnected like a dropped one.
         """
         wanted = symbols if isinstance(
             symbols, StreamSymbols) else StreamSymbols(symbols)
@@ -308,7 +330,7 @@ class SchwabBroker(BrokerAdapter):
                         extra_symbol = await self._switch_extra(
                             stream, extra_symbol, focus.symbol, keys
                         )
-                    await stream.handle_message()
+                    await self._next_message(stream)
                     failures = 0  # data is flowing, so the connection is healthy
                     while pending:
                         yield pending.popleft()

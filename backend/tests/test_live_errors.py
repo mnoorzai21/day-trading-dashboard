@@ -36,7 +36,8 @@ class CrashingBroker:
 
 @pytest.mark.asyncio
 async def test_an_unexpected_error_sets_the_status_instead_of_hanging() -> None:
-    service = LiveService(broker_factory=CrashingBroker)
+    service = LiveService(broker_factory=CrashingBroker,
+                          restart_delays=())  # no restarts
 
     service.start(["SPY"])
     await service.join()

@@ -14,6 +14,7 @@ import { useLiveMetrics } from './hooks/useLiveMetrics'
 import { useAlerts } from './hooks/useAlerts'
 import { useWatchlist } from './hooks/useWatchlist'
 import { useMarketClock } from './hooks/useMarketClock'
+import { useFeedState } from './hooks/useFeedState'
 import { NewsPanel } from './components/NewsPanel'
 import { pickRows } from './live/rows'
 
@@ -26,6 +27,8 @@ export default function App() {
   const watched = watchlist.symbols
   // The session right now (the live metrics only know their last quote's session)
   const clock = useMarketClock()
+  // Whether the backend's stream from Schwab works (the "Live" badge is browser ↔ backend)
+  const feed = useFeedState()
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
@@ -39,7 +42,7 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1 className="app-title">Day Trading Dashboard</h1>
-        <StatusBar health={health} live={live.status} />
+        <StatusBar health={health} live={live.status} feed={feed} />
       </header>
       <MarketBar symbols={config?.market_context ?? []} rows={live.rows} />
       <main className="layout">
