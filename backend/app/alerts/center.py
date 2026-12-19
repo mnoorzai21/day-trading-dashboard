@@ -25,6 +25,7 @@ from app.market.sessions import trade_date
 from app.news.catalyst import classify
 from app.news.models import NewsItem
 from app.scanner.engine import ScanRow
+from app.storage.filings import DilutionFiling
 
 AlertKind = Literal["early_mover", "five_pillars", "momentum"]
 
@@ -91,6 +92,14 @@ def _volume(count: int) -> str:
     return f"{count / 1_000:.0f}K"
 
 
+def _dilution_line(filing: DilutionFiling | None, now: datetime) -> str | None:
+    """"🔻 S-3 filed 12d ago": the company recently registered or priced new shares."""
+    if filing is None:
+        return None
+    days = (now.date() - filing.filed_on).days
+    return f"🔻 {filing.form} filed {'today' if days <= 0 else f'{days}d ago'}"
+
+
 def ordinal(number: int) -> str:
     """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st."""
     if 10 <= number % 100 <= 20:
@@ -125,9 +134,11 @@ class AlertCenter:
         five_pillars: Iterable[ScanRow],
         headlines: Mapping[str, NewsItem],
         momentum: Iterable[ScanRow] = (),
+        dilution: Mapping[str, DilutionFiling] | None = None,
     ) -> list[Alert]:
         """Record one sweep. Returns the alerts it created (quiet ones on the first sweep)."""
         day = trade_date(now)
+        filings = dilution or {}
         if day != self._day:  # a new trading day starts fresh
             self._seen = {key: seen for key,
                           seen in self._seen.items() if key[2] == day}
@@ -147,6 +158,7 @@ class AlertCenter:
                 f"Up {row.change_5m_pct}% in 5 min" if row.change_5m_pct is not None else None,
                 f"RVol {row.rvol}x" if row.rvol is not None else None,
                 _news_line(article, now),
+                _dilution_line(filings.get(row.symbol), now),
             ]
             self._add(
                 created, "early_mover", row.symbol, day, now,
@@ -164,6 +176,7 @@ class AlertCenter:
                 f"Float {_shares(row.float_shares)}",
                 f"RVol {row.rvol}x" if row.rvol is not None else None,
                 _news_line(article, now),
+                _dilution_line(filings.get(row.symbol), now),
             ]
             self._add(
                 created, "five_pillars", row.symbol, day, now,
@@ -178,6 +191,7 @@ class AlertCenter:
                 f"{_volume(row.volume_5m)} shares in 5 min" if row.volume_5m is not None else None,
                 f"up {row.change_pct}% today",
                 _news_line(article, now) if article is not None else NO_NEWS,
+                _dilution_line(filings.get(row.symbol), now),
             ]
             self._add(
                 created, "momentum", row.symbol, day, now,

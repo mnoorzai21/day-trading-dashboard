@@ -1,7 +1,7 @@
 """Scanner results and presets for the dashboard."""
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
@@ -38,6 +38,9 @@ class ScannerRowOut(BaseModel):
     country: str | None = None  # e.g. "China"; None until looked up
     miss: str | None = None  # near misses only: the missed pillar, e.g. "Float"
     miss_detail: str | None = None  # e.g. "Float 24.1M (max 20M)"
+    dilution_form: str | None = None  # newest dilution filing in 90 days, e.g. "S-3"
+    dilution_filed: date | None = None
+    dilution_url: str | None = None  # the filing on sec.gov
 
 
 class ScannerResponse(BaseModel):
@@ -97,6 +100,7 @@ def _row_out(scanner: ScannerService, row: ScanRow, miss: Miss | None = None) ->
     """A scanner row with its country, newest headline and (for near misses) the miss."""
     company = scanner.companies.get(row.symbol)
     article = scanner.headlines.get(row.symbol)
+    filing = scanner.dilution.get(row.symbol)
     return ScannerRowOut(
         **asdict(row),
         headline=article.headline if article else None,
@@ -107,4 +111,7 @@ def _row_out(scanner: ScannerService, row: ScanRow, miss: Miss | None = None) ->
         country=company.country if company else None,
         miss=miss.pillar if miss else None,
         miss_detail=miss.detail if miss else None,
+        dilution_form=filing.form if filing else None,
+        dilution_filed=filing.filed_on if filing else None,
+        dilution_url=filing.url if filing else None,
     )
