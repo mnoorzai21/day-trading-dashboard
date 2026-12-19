@@ -20,5 +20,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // One jsdom per worker instead of one per test file; each file still runs in its own
+    // fresh context, so tests stay isolated
+    pool: 'vmThreads',
   },
 })
