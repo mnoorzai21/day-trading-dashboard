@@ -32,6 +32,7 @@ filterwarnings = [
     "ignore:schwab-py 2.0 is coming",
     "ignore:websockets.legacy is deprecated",
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+    "ignore:The httpx module is deprecated",  # inside authlib (used by schwab-py), not our code
 ]
 
 [tool.ruff]
