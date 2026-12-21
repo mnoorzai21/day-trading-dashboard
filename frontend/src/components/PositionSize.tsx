@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SymbolMetrics } from '../api/live'
 import type { SizingResult } from '../lib/sizing'
 import { formatMoney, formatPrice, parseAmount, sizePosition } from '../lib/sizing'
 import './PositionSize.css'
@@ -32,24 +33,34 @@ interface Trade {
 
 interface PositionSizeProps {
   symbol: string // the chart's symbol
-  last?: string | null // its live price
+  metrics?: SymbolMetrics // its live numbers: price and the day's levels
 }
 
 /** Shares to buy so a loss at the stop stays within your risk, with 2R and 3R targets. */
-export function PositionSize({ symbol, last }: PositionSizeProps) {
+export function PositionSize({ symbol, metrics }: PositionSizeProps) {
   const [risk, setRisk] = useState(() => load(RISK_KEY, DEFAULT_RISK))
   const [max, setMax] = useState(() => load(MAX_KEY, ''))
   const [trade, setTrade] = useState<Trade>({ symbol, entry: null, stop: '' })
   // A new chart symbol starts a new trade: the entry follows its price, no stop yet
   const current: Trade = trade.symbol === symbol ? trade : { symbol, entry: null, stop: '' }
+  const last = metrics?.last ?? null
   const entry = current.entry ?? last ?? ''
+  const entryValue = parseAmount(entry)
 
   const result = sizePosition({
     risk: parseAmount(risk),
-    entry: parseAmount(entry),
+    entry: entryValue,
     stop: parseAmount(current.stop),
     maxPosition: parseAmount(max),
   })
+
+  // Earlier sessions' levels (e.g. on a weekend) say which day they're from
+  const from = metrics?.levels_from ? ` (from ${metrics.levels_from})` : ''
+  const levels = [
+    { label: 'LOD', title: `Low of day${from}`, value: metrics?.low ?? null },
+    { label: 'VWAP', title: `VWAP${from}`, value: metrics?.vwap ?? null },
+    { label: 'PM Low', title: `Pre-market low${from}`, value: metrics?.pre_market_low ?? null },
+  ]
 
   return (
     <div className="sizing">
@@ -82,6 +93,25 @@ export function PositionSize({ symbol, last }: PositionSizeProps) {
           value={current.stop}
           onChange={(value) => setTrade({ ...current, stop: value })}
         />
+        <div className="sizing-levels" role="group" aria-label="Set the stop at">
+          {levels.map(({ label, title, value }) => {
+            const price = value === null ? null : parseAmount(value)
+            // A long trade's stop must be below the entry
+            const usable = price !== null && entryValue !== null && price < entryValue
+            return (
+              <button
+                key={label}
+                type="button"
+                className={current.stop === value ? 'sizing-level active' : 'sizing-level'}
+                title={value === null ? `${title}: not known yet` : `${title}: ${value}`}
+                disabled={!usable}
+                onClick={() => value !== null && setTrade({ ...current, stop: value })}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
         <Field
           label="Max $"
           value={max}

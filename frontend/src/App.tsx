@@ -74,7 +74,7 @@ export default function App() {
           }
           sizing={
             <Panel title={`Position size · ${chartSymbol}`}>
-              <PositionSize symbol={chartSymbol} last={live.rows[chartSymbol]?.metrics.last} />
+              <PositionSize symbol={chartSymbol} metrics={live.rows[chartSymbol]?.metrics} />
             </Panel>
           }
           scanner={
