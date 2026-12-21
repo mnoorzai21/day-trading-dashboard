@@ -81,8 +81,8 @@ def test_an_early_mover_alerts_once_with_its_catalyst() -> None:
 
     assert (alert.kind, alert.title) == (
         "early_mover", "🟢 NEW early mover +30.00%")
-    assert alert.body == "Up 2.73% in 5 min · RVol 7.00x · news 6m ago · [FDA] NEW Receives FDA Clearance"
-    assert again == []
+    assert alert.body == "Up 2.73% in 5 min · RVol 7.0x · news 6m ago · [FDA] NEW Receives FDA Clearance"
+    assert again == []  # the same move: no second alert
 
 
 def test_five_pillars_alerts_with_fresh_news() -> None:
@@ -94,7 +94,7 @@ def test_five_pillars_alerts_with_fresh_news() -> None:
     assert (alert.kind, alert.title) == (
         "five_pillars", "⭐ SKIL 5 Pillars +30.00%")
     assert alert.body.startswith(
-        "Float 4.8M · RVol 7.00x · news 6m ago · [FDA]")
+        "Float 4.8M · RVol 7.0x · news 6m ago · [FDA]")
 
 
 def test_five_pillars_waits_for_news_under_an_hour_old() -> None:

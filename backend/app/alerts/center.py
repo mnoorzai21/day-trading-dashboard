@@ -19,6 +19,7 @@ from collections import deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 
 from app.market.sessions import trade_date
@@ -45,7 +46,7 @@ class Alert:
     kind: AlertKind
     symbol: str
     title: str  # e.g. "⭐ SKIL 5 Pillars +99.44%"
-    body: str  # e.g. "Float 4.8M · RVol 314.00x · news 6m ago · [FDA] ..."
+    body: str  # e.g. "Float 4.8M · RVol 314x · news 6m ago · [FDA] ..."
     created_at: datetime
     # listed, but no sound or notification (found on the first sweep)
     quiet: bool = False
@@ -90,6 +91,13 @@ def _volume(count: int) -> str:
     if count >= 1_000_000:
         return f"{count / 1_000_000:.1f}M"
     return f"{count / 1_000:.0f}K"
+
+
+def _rvol(value: Decimal) -> str:
+    """RVol as the scanner shows it: "32.8x" under 100, "6,028x" from 100 up."""
+    if value >= 100:
+        return f"{value:,.0f}x"
+    return f"{value:.1f}x"
 
 
 def _dilution_line(filing: DilutionFiling | None, now: datetime) -> str | None:
@@ -156,7 +164,7 @@ class AlertCenter:
                 continue
             parts = [
                 f"Up {row.change_5m_pct}% in 5 min" if row.change_5m_pct is not None else None,
-                f"RVol {row.rvol}x" if row.rvol is not None else None,
+                f"RVol {_rvol(row.rvol)}" if row.rvol is not None else None,
                 _news_line(article, now),
                 _dilution_line(filings.get(row.symbol), now),
             ]
@@ -174,7 +182,7 @@ class AlertCenter:
                 continue  # not recorded: fresh news later today can still alert
             parts = [
                 f"Float {_shares(row.float_shares)}",
-                f"RVol {row.rvol}x" if row.rvol is not None else None,
+                f"RVol {_rvol(row.rvol)}" if row.rvol is not None else None,
                 _news_line(article, now),
                 _dilution_line(filings.get(row.symbol), now),
             ]
@@ -187,7 +195,7 @@ class AlertCenter:
         for row in lists["momentum"]:
             article = headlines.get(row.symbol)
             parts = [
-                f"5-min RVol {row.rvol_5m}x" if row.rvol_5m is not None else None,
+                f"5-min RVol {_rvol(row.rvol_5m)}" if row.rvol_5m is not None else None,
                 f"{_volume(row.volume_5m)} shares in 5 min" if row.volume_5m is not None else None,
                 f"up {row.change_pct}% today",
                 _news_line(article, now) if article is not None else NO_NEWS,
