@@ -96,9 +96,13 @@ describe('ChartPanel', () => {
     renderPanel(['SPY', 'TSLA'])
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
 
-    const [candles, , vwap] = latestChart().series
-    const titles = candles.createPriceLine.mock.calls.map(([options]) => options.title)
-    expect(titles).toEqual(['PM High', 'PM Low', 'OR High', 'OR Low'])
+    // The levels are drawn just after the bars: wait for them, not only for "Loading…" to go
+    await waitFor(() => {
+      const [candles] = latestChart().series
+      const titles = candles.createPriceLine.mock.calls.map(([options]) => options.title)
+      expect(titles).toEqual(['PM High', 'PM Low', 'OR High', 'OR Low'])
+    })
+    const [, , vwap] = latestChart().series
     expect(vwap.setData).toHaveBeenLastCalledWith([
       { time: expect.any(Number), value: 721 }, // (722 + 720 + 721) / 3
     ])
