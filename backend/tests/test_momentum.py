@@ -90,7 +90,7 @@ def test_a_spike_alerts_once_and_says_when_there_is_no_news() -> None:
     assert alert.kind == "momentum"
     assert alert.title == "🚀 CNEY momentum +10.53% in 5 min"
     assert alert.body == (
-        "5-min RVol 5.00x · 500K shares in 5 min · up 50.00% today · no news in 3 days"
+        "5-min RVol 5.0x · 500K shares in 5 min · up 50.00% today · no news in 3 days"
     )
     assert again == []
 
