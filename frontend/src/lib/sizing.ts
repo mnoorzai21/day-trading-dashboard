@@ -71,3 +71,15 @@ export function formatPrice(value: number): string {
 export function formatMoney(value: number): string {
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
+
+/** A price on the tick traders use: cents from $1 up, 4 decimals below. "down" is for stops,
+ *  so rounding never moves a stop above the level it came from. */
+export function toTick(text: string, direction: 'nearest' | 'down' = 'nearest'): string {
+  const value = parseAmount(text)
+  if (value === null) return text
+  const places = value < 1 ? 4 : 2
+  const factor = 10 ** places
+  const scaled = value * factor
+  const rounded = direction === 'down' ? Math.floor(scaled + 1e-9) : Math.round(scaled)
+  return (rounded / factor).toFixed(places)
+}
