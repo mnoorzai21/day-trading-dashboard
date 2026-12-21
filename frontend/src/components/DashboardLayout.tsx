@@ -8,6 +8,7 @@ import { Group, Panel as Pane, Separator, useDefaultLayout } from 'react-resizab
 interface DashboardLayoutProps {
   watchlist: ReactNode
   chart: ReactNode
+  sizing: ReactNode
   scanner: ReactNode
   level2: ReactNode
   tape: ReactNode
@@ -21,6 +22,7 @@ function useSavedLayout(id: string) {
 export function DashboardLayout({
   watchlist,
   chart,
+  sizing,
   scanner,
   level2,
   tape,
@@ -28,7 +30,7 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
   const rows = useSavedLayout('rows')
   const columns = useSavedLayout('columns')
-  const left = useSavedLayout('left')
+  const left = useSavedLayout('left-v2') // v2: a third pane, position size
   const right = useSavedLayout('right')
 
   return (
@@ -52,12 +54,16 @@ export function DashboardLayout({
               defaultLayout={left.defaultLayout}
               onLayoutChanged={left.onLayoutChanged}
             >
-              <Pane id="watchlist" defaultSize="28" minSize="10">
+              <Pane id="watchlist" defaultSize="26" minSize="10">
                 {watchlist}
               </Pane>
               <Separator className="resize-handle" />
-              <Pane id="chart" defaultSize="72" minSize="30">
+              <Pane id="chart" defaultSize="60" minSize="30">
                 {chart}
+              </Pane>
+              <Separator className="resize-handle" />
+              <Pane id="sizing" defaultSize="14" minSize="8">
+                {sizing}
               </Pane>
             </Group>
           </Pane>

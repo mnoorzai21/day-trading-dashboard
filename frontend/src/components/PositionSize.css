@@ -1,0 +1,63 @@
+.sizing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+  font-size: 0.85rem;
+}
+
+.sizing-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.sizing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sizing-field span {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.sizing-field input {
+  width: 9ch;
+  padding: 2px 6px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+}
+
+.sizing-reset {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sizing-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sizing-target {
+  color: #4caf50;
+}
+
+.sizing-capped {
+  color: #f0b429;
+}
+
+.sizing-note {
+  margin: 0;
+  opacity: 0.7;
+}

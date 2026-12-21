@@ -16,6 +16,7 @@ import { useWatchlist } from './hooks/useWatchlist'
 import { useMarketClock } from './hooks/useMarketClock'
 import { useFeedState } from './hooks/useFeedState'
 import { NewsPanel } from './components/NewsPanel'
+import { PositionSize } from './components/PositionSize'
 import { pickRows } from './live/rows'
 
 export default function App() {
@@ -69,6 +70,11 @@ export default function App() {
                 onSymbolChange={setPicked}
                 latest={live.rows[chartSymbol]?.metrics}
               />
+            </Panel>
+          }
+          sizing={
+            <Panel title={`Position size · ${chartSymbol}`}>
+              <PositionSize symbol={chartSymbol} last={live.rows[chartSymbol]?.metrics.last} />
             </Panel>
           }
           scanner={
