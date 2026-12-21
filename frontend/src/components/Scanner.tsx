@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
-import { DilutionBadge } from './DilutionBadge'
 import { formatAge, formatChange, formatRvol, formatVolume } from '../lib/scanner'
+import { DilutionBadge } from './DilutionBadge'
 import './ScannerWatch.css'
+import './ScannerNew.css'
 
 const DEFAULT_PRESET = 'five-pillars'
 const EARLY_MOVERS = 'early-movers' // 5-minute rule, and news in two tiers (today / older)
@@ -53,7 +54,7 @@ export function Scanner({ selected, onSelect, watched, onWatch }: ScannerProps) 
   // A saved preset that no longer exists falls back to the default
   const known = presets.length === 0 || presets.some((p) => p.id === chosen)
   const preset = known ? chosen : DEFAULT_PRESET
-  const { snapshot, offline } = useScanner(preset)
+  const { snapshot, offline, fresh } = useScanner(preset)
   const description = presets.find((p) => p.id === preset)?.description
 
   function choose(id: string) {
@@ -87,6 +88,7 @@ export function Scanner({ selected, onSelect, watched, onWatch }: ScannerProps) 
         watched={watched}
         onWatch={onWatch}
         mode={modeOf(preset)}
+        fresh={fresh}
       />
     </div>
   )
@@ -96,6 +98,7 @@ interface ScannerBodyProps extends ScannerProps {
   snapshot: ScannerSnapshot | null
   offline: boolean
   mode: Mode
+  fresh: ReadonlySet<string>
 }
 
 function ScannerBody({
@@ -106,6 +109,7 @@ function ScannerBody({
   watched,
   onWatch,
   mode,
+  fresh,
 }: ScannerBodyProps) {
   if (!snapshot) {
     return <p className="scanner-note">{offline ? 'Scanner offline.' : 'Loading scanner…'}</p>
@@ -118,15 +122,16 @@ function ScannerBody({
   const nearMisses = snapshot.near_misses ?? []
   const early = mode === 'early'
   // Early movers: today's news on top, then stocks still running on 1-3 day old news
-  const fresh = early ? rows.filter((row) => row.fresh_news) : rows
+  const freshNews = early ? rows.filter((row) => row.fresh_news) : rows
   const older = early ? rows.filter((row) => !row.fresh_news) : []
   const columns = mode === 'standard' ? 7 : 8
-  const rowProps = { selected, onSelect, watched, onWatch, mode }
+  const rowProps = { selected, onSelect, watched, onWatch, mode, fresh }
 
   return (
     <>
       <p className="scanner-note">
         {rows.length} {rows.length === 1 ? 'match' : 'matches'}
+        {fresh.size > 0 && ` · ${fresh.size} new`}
         {nearMisses.length > 0 && ` · ${nearMisses.length} near`}
         {' · '}
         {scanned.toLocaleString('en-US')} scanned
@@ -164,7 +169,7 @@ function ScannerBody({
             </tr>
           </thead>
           <tbody>
-            {fresh.map((row) => (
+            {freshNews.map((row) => (
               <Row key={row.symbol} row={row} {...rowProps} />
             ))}
             {older.length > 0 && (
@@ -201,18 +206,25 @@ function fiveMinuteChange(value: string | null | undefined): string {
 interface RowProps extends ScannerProps {
   row: ScannerRow
   mode: Mode
+  fresh: ReadonlySet<string>
 }
 
-function Row({ row, selected, onSelect, watched, onWatch, mode }: RowProps) {
+function Row({ row, selected, onSelect, watched, onWatch, mode, fresh }: RowProps) {
+  const isNew = fresh.has(row.symbol)
+  const classes = ['scanner-row']
+  if (row.symbol === selected) classes.push('selected')
+  if (isNew) classes.push('new')
   return (
-    <tr
-      className={row.symbol === selected ? 'scanner-row selected' : 'scanner-row'}
-      onClick={() => onSelect?.(row.symbol)}
-    >
+    <tr className={classes.join(' ')} onClick={() => onSelect?.(row.symbol)}>
       <td className="scanner-symbol">
         <button type="button" className="scanner-pick" title={`Chart ${row.symbol}`}>
           {row.symbol}
         </button>
+        {isNew && (
+          <span className="new-tag" title="Just entered this list">
+            NEW
+          </span>
+        )}
         <WatchButton symbol={row.symbol} watched={watched} onWatch={onWatch} />
         <Country row={row} />
         <DilutionBadge row={row} />

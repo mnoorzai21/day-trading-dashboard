@@ -1,0 +1,31 @@
+/* A row that just entered the list glows for a minute */
+.scanner-row.new td {
+  animation: scanner-new-glow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes scanner-new-glow {
+  from {
+    background-color: rgba(76, 175, 80, 0.08);
+  }
+  to {
+    background-color: rgba(76, 175, 80, 0.3);
+  }
+}
+
+.new-tag {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #0b0f14;
+  background: #4caf50;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanner-row.new td {
+    animation: none;
+    background-color: rgba(76, 175, 80, 0.2);
+  }
+}
