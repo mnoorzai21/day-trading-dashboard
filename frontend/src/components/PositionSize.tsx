@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SymbolMetrics } from '../api/live'
 import type { SizingResult } from '../lib/sizing'
-import { formatMoney, formatPrice, parseAmount, sizePosition } from '../lib/sizing'
+import { formatMoney, formatPrice, parseAmount, sizePosition, toTick } from '../lib/sizing'
 import './PositionSize.css'
 
 const RISK_KEY = 'sizing:risk'
@@ -44,7 +44,7 @@ export function PositionSize({ symbol, metrics }: PositionSizeProps) {
   // A new chart symbol starts a new trade: the entry follows its price, no stop yet
   const current: Trade = trade.symbol === symbol ? trade : { symbol, entry: null, stop: '' }
   const last = metrics?.last ?? null
-  const entry = current.entry ?? last ?? ''
+  const entry = current.entry ?? (last ? toTick(last) : '')
   const entryValue = parseAmount(entry)
 
   const result = sizePosition({
@@ -57,9 +57,9 @@ export function PositionSize({ symbol, metrics }: PositionSizeProps) {
   // Earlier sessions' levels (e.g. on a weekend) say which day they're from
   const from = metrics?.levels_from ? ` (from ${metrics.levels_from})` : ''
   const levels = [
-    { label: 'LOD', title: `Low of day${from}`, value: metrics?.low ?? null },
-    { label: 'VWAP', title: `VWAP${from}`, value: metrics?.vwap ?? null },
-    { label: 'PM Low', title: `Pre-market low${from}`, value: metrics?.pre_market_low ?? null },
+    { label: 'LOD', title: `Low of day${from}`, value: stopAt(metrics?.low) },
+    { label: 'VWAP', title: `VWAP${from}`, value: stopAt(metrics?.vwap) },
+    { label: 'PM Low', title: `Pre-market low${from}`, value: stopAt(metrics?.pre_market_low) },
   ]
 
   return (
@@ -125,6 +125,11 @@ export function PositionSize({ symbol, metrics }: PositionSizeProps) {
       <Result result={result} />
     </div>
   )
+}
+
+/** A level as a stop: rounded down to the tick, or null when unknown. */
+function stopAt(level: string | null | undefined): string | null {
+  return level ? toTick(level, 'down') : null
 }
 
 function Field({

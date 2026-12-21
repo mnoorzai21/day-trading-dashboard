@@ -81,4 +81,12 @@ describe('PositionSize', () => {
     expect(screen.getByRole('button', { name: 'VWAP' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'PM Low' })).toBeDisabled()
   })
+
+  it('rounds sub-penny prices to cents', () => {
+    render(<PositionSize symbol="TSLA" metrics={metrics({ last: '393.5414', low: '392.9121' })} />)
+
+    expect(screen.getByLabelText('Entry')).toHaveProperty('value', '393.54')
+    fireEvent.click(screen.getByRole('button', { name: 'LOD' }))
+    expect(screen.getByLabelText('Stop')).toHaveProperty('value', '392.91')
+  })
 })

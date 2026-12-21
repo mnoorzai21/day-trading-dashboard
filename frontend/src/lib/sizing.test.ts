@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatPrice, parseAmount, sizePosition } from './sizing'
+import { formatMoney, formatPrice, parseAmount, sizePosition, toTick } from './sizing'
 
 describe('sizePosition', () => {
   it('sizes a trade so the loss at the stop equals the risk', () => {
@@ -53,5 +53,12 @@ describe('helpers', () => {
     expect(formatPrice(2.79)).toBe('2.79')
     expect(formatPrice(0.5123)).toBe('0.5123')
     expect(formatMoney(1597.5)).toBe('$1,597.50')
+  })
+
+  it('rounds prices to the tick', () => {
+    expect(toTick('393.5414')).toBe('393.54')
+    expect(toTick('392.9169', 'down')).toBe('392.91')
+    expect(toTick('0.51237')).toBe('0.5124')
+    expect(toTick('abc')).toBe('abc')
   })
 })
