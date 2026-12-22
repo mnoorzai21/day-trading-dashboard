@@ -4,7 +4,7 @@ import type { LiveStatus } from '../hooks/useLiveMetrics'
 import type { MarketClockState } from '../hooks/useMarketClock'
 import {
   formatPercent,
-  formatPrice,
+  formatTick,
   formatRatio,
   formatSession,
   formatShortDate,
@@ -95,20 +95,20 @@ function WatchlistRow({
       <th scope="row">{m.symbol}</th>
       {/* A new key on each price change restarts the flash animation */}
       <td key={row.tick} className={`num ${flash}`}>
-        {formatPrice(m.last)}
+        {formatTick(m.last)}
       </td>
       <td className={`num ${trendClass(m.change_pct)}`}>{formatPercent(m.change_pct)}</td>
       <td className={`num ${carried}`} title={carriedTitle}>
-        {formatPrice(m.vwap)}
+        {formatTick(m.vwap)}
       </td>
       <td className={`num ${trendClass(m.vwap_distance_pct)} ${carried}`} title={carriedTitle}>
         {formatPercent(m.vwap_distance_pct)}
       </td>
       <td className={`num ${carried}`} title={carriedTitle}>
-        {formatPrice(m.high)}
+        {formatTick(m.high)}
       </td>
       <td className={`num ${carried}`} title={carriedTitle}>
-        {formatPrice(m.low)}
+        {formatTick(m.low)}
       </td>
       <td className="num">{formatRatio(m.rvol)}</td>
       <td className="num">{formatVolume(m.session_volume)}</td>
