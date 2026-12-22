@@ -121,9 +121,13 @@ describe('ChartPanel', () => {
     renderPanel(['SPY', 'TSLA'])
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
 
+    // The indicators are drawn just after the bars: wait for them, not only for "Loading…" to go
+    await waitFor(() => {
+      const [, , , ema9] = latestChart().series
+      expect(ema9.setData.mock.lastCall?.[0]).toHaveLength(32)
+    })
     const chart = latestChart()
-    const [, , , ema9, , sma200, histogram] = chart.series
-    expect(ema9.setData.mock.lastCall?.[0]).toHaveLength(32)
+    const [, , , , , sma200, histogram] = chart.series
     expect(sma200.setData.mock.lastCall?.[0]).toHaveLength(0)
     expect(histogram.setData.mock.lastCall?.[0]).toHaveLength(7)
     expect(chart.addSeries).toHaveBeenCalledWith(expect.anything(), expect.anything(), 1)

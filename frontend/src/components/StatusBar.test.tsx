@@ -3,11 +3,21 @@ import { describe, expect, it } from 'vitest'
 import type { HealthResponse } from '../api/health'
 import { StatusBar } from './StatusBar'
 
+const DAY = 24 * 60 * 60_000
+
 const healthy: HealthResponse = {
   status: 'ok',
   version: '0.1.0',
   database: 'ok',
-  schwab: { logged_in: true, expires_at: '2026-12-15T19:01:59Z' },
+  schwab: { logged_in: true, expires_at: new Date(Date.now() + 3 * DAY).toISOString() }, // always 3 days ahead
+}
+
+/** The healthy response with the Schwab login expiring `fromNow` ms from now. */
+function expiringIn(fromNow: number): HealthResponse {
+  return {
+    ...healthy,
+    schwab: { ...healthy.schwab, expires_at: new Date(Date.now() + fromNow).toISOString() },
+  }
 }
 
 describe('StatusBar', () => {
@@ -20,6 +30,16 @@ describe('StatusBar', () => {
     render(<StatusBar health={{ kind: 'ok', data: healthy }} />)
     expect(screen.getByText('API online')).toBeInTheDocument()
     expect(screen.getByText(/^Schwab until /)).toBeInTheDocument()
+  })
+
+  it('turns amber in the login’s last day', () => {
+    render(<StatusBar health={{ kind: 'ok', data: expiringIn(5 * 60 * 60_000) }} />)
+    expect(screen.getByText(/^Schwab expires in [45]h/)).toBeInTheDocument()
+  })
+
+  it('turns red once the login expired', () => {
+    render(<StatusBar health={{ kind: 'ok', data: expiringIn(-60_000) }} />)
+    expect(screen.getByText('Schwab login expired')).toBeInTheDocument()
   })
 
   it('asks for a Schwab login when not logged in', () => {
