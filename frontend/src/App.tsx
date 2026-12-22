@@ -15,6 +15,7 @@ import { useAlerts } from './hooks/useAlerts'
 import { useWatchlist } from './hooks/useWatchlist'
 import { useMarketClock } from './hooks/useMarketClock'
 import { useFeedState } from './hooks/useFeedState'
+import { useSchwabLogin } from './hooks/useSchwabLogin'
 import { NewsPanel } from './components/NewsPanel'
 import { PositionSize } from './components/PositionSize'
 import { pickRows } from './live/rows'
@@ -30,6 +31,8 @@ export default function App() {
   const clock = useMarketClock()
   // Whether the backend's stream from Schwab works (the "Live" badge is browser ↔ backend)
   const feed = useFeedState()
+  // The "Renew" button next to the Schwab badge
+  const schwabLogin = useSchwabLogin()
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
@@ -43,7 +46,7 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1 className="app-title">Day Trading Dashboard</h1>
-        <StatusBar health={health} live={live.status} feed={feed} />
+        <StatusBar health={health} live={live.status} feed={feed} schwabLogin={schwabLogin} />
       </header>
       <MarketBar symbols={config?.market_context ?? []} rows={live.rows} />
       <main className="layout">

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import type { HealthResponse } from '../api/health'
 import { StatusBar } from './StatusBar'
 
@@ -30,6 +30,29 @@ describe('StatusBar', () => {
     render(<StatusBar health={{ kind: 'ok', data: healthy }} />)
     expect(screen.getByText('API online')).toBeInTheDocument()
     expect(screen.getByText(/^Schwab until /)).toBeInTheDocument()
+  })
+
+  it('offers to renew the Schwab login', () => {
+    const renew = vi.fn()
+    render(
+      <StatusBar health={{ kind: 'ok', data: healthy }} schwabLogin={{ status: null, renew }} />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renew' }))
+
+    expect(renew).toHaveBeenCalledOnce()
+  })
+
+  it('says to finish the login in the browser while it waits', () => {
+    render(
+      <StatusBar
+        health={{ kind: 'ok', data: healthy }}
+        schwabLogin={{ status: { state: 'waiting', error: null }, renew: () => {} }}
+      />,
+    )
+
+    expect(screen.getByText(/Finish the Schwab login/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Renew' })).toBeNull()
   })
 
   it('turns amber in the login’s last day', () => {

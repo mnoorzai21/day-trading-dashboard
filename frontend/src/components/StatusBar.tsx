@@ -1,7 +1,9 @@
 import type { FeedState } from '../api/liveStatus'
 import type { HealthState } from '../hooks/useHealth'
 import type { LiveStatus } from '../hooks/useLiveMetrics'
+import type { SchwabLoginControl } from '../hooks/useSchwabLogin'
 import { RENEW_HINT, formatLeft, loginState } from '../lib/schwabLogin'
+import './StatusBar.css'
 
 type Tone = 'ok' | 'warn' | 'error' | 'idle'
 
@@ -68,14 +70,43 @@ function SchwabBadge({ loggedIn, expiresAt }: { loggedIn: boolean; expiresAt?: s
   return <Badge tone="ok" label={`Schwab until ${formatLocal(expiresAt)}`} />
 }
 
+/** Renews the Schwab login from the app: opens Schwab's page, then follows the login. */
+function RenewButton({ login }: { login?: SchwabLoginControl }) {
+  if (!login) return null
+  const state = login.status?.state
+  if (state === 'waiting') {
+    return <span className="renew-note">Finish the Schwab login in your browser…</span>
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="renew-button"
+        title="Opens Schwab's login page; the live feed restarts after you sign in"
+        onClick={login.renew}
+      >
+        Renew
+      </button>
+      {state === 'done' && <span className="renew-note">Renewed ✓</span>}
+      {state === 'error' && (
+        <span className="renew-note error" title={login.status?.error ?? undefined}>
+          Login failed
+        </span>
+      )}
+    </>
+  )
+}
+
 export function StatusBar({
   health,
   live,
   feed,
+  schwabLogin,
 }: {
   health: HealthState
   live?: LiveStatus
   feed?: FeedState | null
+  schwabLogin?: SchwabLoginControl
 }) {
   const liveBadge = live ? <Badge {...LIVE_BADGES[live]} /> : null
 
@@ -107,6 +138,7 @@ export function StatusBar({
         <Badge tone="warn" label="API degraded" />
       )}
       <SchwabBadge loggedIn={schwab.logged_in} expiresAt={schwab.expires_at} />
+      <RenewButton login={schwabLogin} />
     </div>
   )
 }
