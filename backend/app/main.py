@@ -17,8 +17,10 @@ from app.api.market import router as market_router
 from app.api.news import router as news_router
 from app.api.routes import router
 from app.api.scanner import router as scanner_router
+from app.api.schwab import router as schwab_router
 from app.api.watchlist import router as watchlist_router
 from app.brokers.schwab.broker import SchwabBroker
+from app.brokers.schwab.login_runner import LoginRunner
 from app.config import get_settings
 from app.live.service import LiveService
 from app.live.watchlist import Watchlist, stream_symbols
@@ -36,6 +38,7 @@ def create_app(
     scanner: ScannerService | None = None,
     news: NewsService | None = None,
     watchlist_store: WatchlistStore | None = None,
+    schwab_login: LoginRunner | None = None,
 ) -> FastAPI:
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
@@ -47,6 +50,19 @@ def create_app(
     news_service = news or NewsService()
     # Until the database is ready, the watchlist reads the WATCHLIST setting and saves nothing.
     watchlist = Watchlist(watchlist_store, service)
+
+    async def restart_live_feed() -> None:
+        """After a new Schwab login: start the live feed again, so it uses the new token."""
+        settings = get_settings()
+        if not settings.live_feed_enabled:
+            return
+        await service.stop()
+        service.start(
+            stream_symbols(watchlist.symbols(settings),
+                           settings.market_context_symbols)
+        )
+
+    login_runner = schwab_login or LoginRunner(on_success=restart_live_feed)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -80,6 +96,7 @@ def create_app(
     app.state.scanner = scanner_service
     app.state.news = news_service
     app.state.watchlist = watchlist
+    app.state.schwab_login = login_runner
     app.include_router(router)
     app.include_router(live_router)
     app.include_router(bars_router)
@@ -88,6 +105,7 @@ def create_app(
     app.include_router(alerts_router)
     app.include_router(watchlist_router)
     app.include_router(market_router)
+    app.include_router(schwab_router)
     return app
 
 

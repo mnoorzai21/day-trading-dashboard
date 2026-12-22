@@ -74,14 +74,18 @@ def _credentials(settings: Settings) -> tuple[str, str]:
     return key, secret
 
 
-def login(settings: Settings | None = None):
-    """Open the browser to log in to Schwab and save a new token file."""
+def login(settings: Settings | None = None, interactive: bool = True):
+    """Open the browser to log in to Schwab and save a new token file.
+
+    interactive=False opens the browser at once instead of waiting for ENTER in a terminal:
+    the app's "Renew" button has no terminal.
+    """
     settings = settings or get_settings()
     key, secret = _credentials(settings)
     token_file = settings.schwab_token_file
     token_file.parent.mkdir(parents=True, exist_ok=True)
     return schwab_auth.client_from_login_flow(
-        key, secret, settings.schwab_callback_url, str(token_file)
+        key, secret, settings.schwab_callback_url, str(token_file), interactive=interactive
     )
 
 
