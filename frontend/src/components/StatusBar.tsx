@@ -1,6 +1,7 @@
 import type { FeedState } from '../api/liveStatus'
 import type { HealthState } from '../hooks/useHealth'
 import type { LiveStatus } from '../hooks/useLiveMetrics'
+import { RENEW_HINT, formatLeft, loginState } from '../lib/schwabLogin'
 
 type Tone = 'ok' | 'warn' | 'error' | 'idle'
 
@@ -46,6 +47,27 @@ function FeedBadge({ feed }: { feed?: FeedState | null }) {
   }
 }
 
+/** The weekly Schwab login: green, amber in its last day, red once expired or missing. */
+function SchwabBadge({ loggedIn, expiresAt }: { loggedIn: boolean; expiresAt?: string | null }) {
+  if (!loggedIn || !expiresAt) {
+    return <Badge tone="error" label="Schwab login needed" title={RENEW_HINT} />
+  }
+  const { tone, left } = loginState(expiresAt)
+  if (tone === 'error') {
+    return <Badge tone="error" label="Schwab login expired" title={RENEW_HINT} />
+  }
+  if (tone === 'warn') {
+    return (
+      <Badge
+        tone="warn"
+        label={`Schwab expires in ${formatLeft(left)}`}
+        title={`Expires ${formatLocal(expiresAt)}. ${RENEW_HINT}`}
+      />
+    )
+  }
+  return <Badge tone="ok" label={`Schwab until ${formatLocal(expiresAt)}`} />
+}
+
 export function StatusBar({
   health,
   live,
@@ -84,11 +106,7 @@ export function StatusBar({
       ) : (
         <Badge tone="warn" label="API degraded" />
       )}
-      {schwab.logged_in && schwab.expires_at ? (
-        <Badge tone="ok" label={`Schwab until ${formatLocal(schwab.expires_at)}`} />
-      ) : (
-        <Badge tone="error" label="Schwab login needed" />
-      )}
+      <SchwabBadge loggedIn={schwab.logged_in} expiresAt={schwab.expires_at} />
     </div>
   )
 }
