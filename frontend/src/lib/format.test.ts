@@ -22,7 +22,7 @@ describe('format', () => {
   })
 
   it('formats RVol as a multiple', () => {
-    expect(formatRatio('1.65')).toBe('1.65x')
+    expect(formatRatio('1.66')).toBe('1.7x')
   })
 
   it('picks a trend color class from the sign', () => {

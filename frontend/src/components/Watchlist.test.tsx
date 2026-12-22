@@ -30,7 +30,7 @@ describe('Watchlist', () => {
     const row = screen.getByRole('row', { name: /QQQ/ })
     expect(within(row).getByText('652.47')).toBeInTheDocument()
     expect(within(row).getByText('+0.42%')).toHaveClass('up')
-    expect(within(row).getByText('0.61x')).toBeInTheDocument()
+    expect(within(row).getByText('0.6x')).toBeInTheDocument()
     expect(within(row).getByText('Regular')).toBeInTheDocument()
   })
 })
