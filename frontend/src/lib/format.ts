@@ -6,6 +6,13 @@ export function formatPrice(value: string | null): string {
   return value === null ? DASH : Number(value).toFixed(2)
 }
 
+/** A price on the tick traders use: cents from $1 up, 4 decimals below: "2.16", "0.5123". */
+export function formatTick(value: string | null): string {
+  if (value === null) return DASH
+  const number = Number(value)
+  return number.toFixed(number < 1 ? 4 : 2)
+}
+
 export function formatPercent(value: string | null): string {
   if (value === null) return DASH
   const number = Number(value)
@@ -13,8 +20,11 @@ export function formatPercent(value: string | null): string {
   return `${sign}${number.toFixed(2)}%`
 }
 
+/** RVol and other ratios, like the scanner and alerts: "92.2x" under 100, "2,799x" from 100. */
 export function formatRatio(value: string | null): string {
-  return value === null ? DASH : `${Number(value).toFixed(2)}x`
+  if (value === null) return DASH
+  const number = Number(value)
+  return number >= 100 ? `${Math.round(number).toLocaleString('en-US')}x` : `${number.toFixed(1)}x`
 }
 
 /** Share counts, always with one decimal above 1,000: 4.0M, 12.3M, 980.1K, 59. */

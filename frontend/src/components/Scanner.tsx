@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ScannerRow, ScannerSnapshot } from '../api/scanner'
 import { useScanner, useScannerPresets } from '../hooks/useScanner'
 import { formatAge, formatChange, formatRvol, formatVolume } from '../lib/scanner'
+import { formatTick } from '../lib/format'
 import { DilutionBadge } from './DilutionBadge'
 import './ScannerWatch.css'
 import './ScannerNew.css'
@@ -234,7 +235,7 @@ function Row({ row, selected, onSelect, watched, onWatch, mode, fresh }: RowProp
           </span>
         )}
       </td>
-      <td>{row.last}</td>
+      <td>{formatTick(row.last)}</td>
       <td className="scanner-up">{formatChange(row.change_pct)}</td>
       {mode === 'momentum' ? (
         <>
