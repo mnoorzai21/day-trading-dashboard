@@ -86,3 +86,11 @@
   font-weight: 600;
   cursor: help;
 }
+
+/* Fit every column in the panel without a sideways scrollbar */
+.watchlist th,
+.watchlist td {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
