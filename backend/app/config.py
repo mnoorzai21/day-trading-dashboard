@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Empty = show times in this computer's local time zone (follows the device).
     display_timezone: str = ""
     database_path: Path = Path("data/dashboard.sqlite3")
+    # Where relative paths (database, Schwab token) live. Empty = the repo root (development);
+    # the desktop app sets it to the user's app-data folder.
+    dashboard_home: Path | None = None
 
     # Risk defaults
     risk_per_trade_pct: float = Field(default=0.5, gt=0, le=5)
@@ -57,16 +60,21 @@ class Settings(BaseSettings):
     sec_user_agent: str = "Day Trading Dashboard contact@example.com"
 
     @property
+    def home(self) -> Path:
+        """The folder relative paths resolve from: DASHBOARD_HOME, or the repo root."""
+        return self.dashboard_home or ROOT_DIR
+
+    @property
     def database_file(self) -> Path:
-        """Absolute path to the SQLite file. Relative paths resolve from the repo root."""
+        """Absolute path to the SQLite file. Relative paths resolve from `home`."""
         path = self.database_path
-        return path if path.is_absolute() else ROOT_DIR / path
+        return path if path.is_absolute() else self.home / path
 
     @property
     def schwab_token_file(self) -> Path:
-        """Absolute path to the Schwab token file. Relative paths resolve from the repo root."""
+        """Absolute path to the Schwab token file. Relative paths resolve from `home`."""
         path = self.schwab_token_path
-        return path if path.is_absolute() else ROOT_DIR / path
+        return path if path.is_absolute() else self.home / path
 
     @property
     def watchlist_symbols(self) -> list[str]:
@@ -85,7 +93,7 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origin_list(self) -> list[str]:
-        """Web origins allowed to connect to the live WebSocket."""
+        """Web origins allowed to call the API and connect to the live WebSocket."""
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
 
 
