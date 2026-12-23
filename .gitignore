@@ -33,3 +33,8 @@ target/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Desktop app build output
+backend/build/
+backend/dist/
+desktop/src-tauri/binaries/
