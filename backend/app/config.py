@@ -3,9 +3,17 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
+
+from app import keystore
 
 # backend/app/config.py -> repo root is two folders up
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -22,6 +30,17 @@ def _env_files() -> tuple[Path, ...]:
         files.append(Path(home) / ".env")
     return tuple(files)
 
+
+class KeystoreSettingsSource(PydanticBaseSettingsSource):
+    """Settings from the system's credential store (only in the packaged desktop app)."""
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        return None, field_name, False  # unused: __call__ returns all values at once
+
+    def __call__(self) -> dict[str, Any]:
+        return keystore.read_all() if keystore.enabled() else {}
+
+
 class Settings(BaseSettings):
     """All app settings. Values come from environment variables or .env (repo root)."""
 
@@ -30,6 +49,24 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # Order = priority: arguments, environment, the credential store, then .env files
+        return (
+            init_settings,
+            env_settings,
+            KeystoreSettingsSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     # Schwab Trader API
     schwab_app_key: SecretStr = SecretStr("")
