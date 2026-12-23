@@ -18,6 +18,7 @@ import { useFeedState } from './hooks/useFeedState'
 import { useSchwabLogin } from './hooks/useSchwabLogin'
 import { NewsPanel } from './components/NewsPanel'
 import { PositionSize } from './components/PositionSize'
+import { SettingsDialog } from './components/SettingsDialog'
 import { pickRows } from './live/rows'
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
   const feed = useFeedState()
   // The "Renew" button next to the Schwab badge
   const schwabLogin = useSchwabLogin()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // The chart's symbol lives here, so the Level 2 panel can follow the chart.
   const [picked, setPicked] = useState<string | null>(null)
@@ -46,8 +48,20 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1 className="app-title">Day Trading Dashboard</h1>
-        <StatusBar health={health} live={live.status} feed={feed} schwabLogin={schwabLogin} />
+        <div className="header-right">
+          <StatusBar health={health} live={live.status} feed={feed} schwabLogin={schwabLogin} />
+          <button
+            type="button"
+            className="settings-button"
+            aria-label="Settings"
+            title="Settings: API keys"
+            onClick={() => setSettingsOpen(true)}
+          >
+            ⚙
+          </button>
+        </div>
       </header>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <MarketBar symbols={config?.market_context ?? []} rows={live.rows} />
       <main className="layout">
         <DashboardLayout

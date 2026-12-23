@@ -1,0 +1,131 @@
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-button {
+  padding: 2px 8px;
+  font-size: 1rem;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+}
+
+.settings-button:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.settings-dialog {
+  width: min(440px, 92vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 16px 20px;
+  color: inherit;
+  background: #161b22;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.settings-close {
+  font-size: 1rem;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: none;
+  opacity: 0.7;
+}
+
+.settings-note {
+  margin: 6px 0 12px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+}
+
+.settings-field em {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+.settings-saved {
+  color: #4caf50;
+}
+
+.settings-missing {
+  color: #f0b429;
+}
+
+.settings-field input {
+  padding: 4px 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+}
+
+.settings-field input:disabled {
+  opacity: 0.5;
+}
+
+.settings-save {
+  margin-top: 4px;
+  padding: 5px 16px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: rgba(108, 140, 255, 0.2);
+  border: 1px solid #6c8cff;
+  border-radius: 6px;
+}
+
+.settings-save:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.settings-message,
+.settings-error {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+}
+
+.settings-message {
+  color: #4caf50;
+}
+
+.settings-error {
+  color: #ef5350;
+}
