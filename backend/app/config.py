@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables and the .env file."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,12 +10,23 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # backend/app/config.py -> repo root is two folders up
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
+def _env_files() -> tuple[Path, ...]:
+    """.env files to read: the repo's (development), then DASHBOARD_HOME's (the desktop app).
+
+    A later file wins. Until the keys move to the system's credential store, the packaged
+    app reads its keys from a .env in its own data folder.
+    """
+    files = [ROOT_DIR / ".env"]
+    home = os.environ.get("DASHBOARD_HOME")
+    if home:
+        files.append(Path(home) / ".env")
+    return tuple(files)
 
 class Settings(BaseSettings):
     """All app settings. Values come from environment variables or .env (repo root)."""
 
     model_config = SettingsConfigDict(
-        env_file=ROOT_DIR / ".env",
+        env_file=_env_files(),
         env_file_encoding="utf-8",
         extra="ignore",
     )
