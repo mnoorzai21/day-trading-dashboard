@@ -51,6 +51,7 @@ class FakeBroker:
             if bar.symbol == symbol and bar.timeframe == timeframe and start <= bar.start < end
         ]
 
+
 class SloppyBroker(FakeBroker):
     """Like Schwab: returns every bar it has, ignoring the requested range."""
 
@@ -89,7 +90,7 @@ async def test_saves_the_bars_it_fetches(store: BarStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_resumes_from_the_newest_stored_bar_and_replaces_it(store: BarStore) -> None:
+async def test_replaces_the_newest_stored_bar(store: BarStore) -> None:
     last = NOW - timedelta(minutes=5)
     store.save([make_bar(last, close="10.25")])  # saved mid-minute, incomplete
     broker = FakeBroker([make_bar(last, close="10.40"),
@@ -97,7 +98,8 @@ async def test_resumes_from_the_newest_stored_bar_and_replaces_it(store: BarStor
 
     saved = await backfill_symbol(broker, store, "AAPL", M1, NOW)
 
-    assert broker.calls[0][2] == last
+    # the whole window, to find any holes
+    assert broker.calls[0][2] == NOW - LOOKBACK[M1]
     assert saved == 2
     loaded = store.load("AAPL", M1, last, NOW)
     assert len(loaded) == 2
@@ -105,12 +107,11 @@ async def test_resumes_from_the_newest_stored_bar_and_replaces_it(store: BarStor
 
 
 @pytest.mark.asyncio
-async def test_skips_the_fetch_when_already_up_to_date(store: BarStore) -> None:
+async def test_saves_nothing_when_the_broker_has_nothing_new(store: BarStore) -> None:
     store.save([make_bar(NOW)])
     broker = FakeBroker()
 
     assert await backfill_symbol(broker, store, "AAPL", M1, NOW) == 0
-    assert broker.calls == []
 
 
 @pytest.mark.asyncio
@@ -151,12 +152,14 @@ async def test_one_failure_does_not_stop_the_rest(store: BarStore) -> None:
 
 @pytest.mark.asyncio
 async def test_ignores_bars_outside_the_requested_range(store: BarStore) -> None:
+    start = NOW - LOOKBACK[M1]
     last = NOW - timedelta(minutes=5)
     store.save([make_bar(last)])
-    older = [make_bar(last - timedelta(minutes=m)) for m in (3, 2, 1)]
+    outside = [make_bar(start - timedelta(minutes=m))
+               for m in (3, 2, 1)] + [make_bar(NOW)]
     broker = SloppyBroker(
-        [*older, make_bar(last), make_bar(last + timedelta(minutes=1))])
+        [*outside, make_bar(last), make_bar(last + timedelta(minutes=1))])
 
     saved = await backfill_symbol(broker, store, "AAPL", M1, NOW)
 
-    assert saved == 2  # the refreshed last bar + the new one, not the 3 older bars
+    assert saved == 2  # the refreshed last bar + the new one, not the bars outside the window

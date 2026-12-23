@@ -70,3 +70,16 @@ class BarStore:
                 (symbol.strip().upper(), timeframe.value),
             ).fetchone()[0]
         return None if value is None else datetime.fromisoformat(value)
+
+    def starts(
+        self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
+    ) -> set[datetime]:
+        """Start times of the stored bars with start <= bar.start < end."""
+        with get_connection(self._db_file) as conn:
+            rows = conn.execute(
+                "SELECT start FROM bars "
+                "WHERE symbol = ? AND timeframe = ? AND start >= ? AND start < ?",
+                (symbol.strip().upper(), timeframe.value,
+                 to_db_time(start), to_db_time(end)),
+            ).fetchall()
+        return {datetime.fromisoformat(row[0]) for row in rows}

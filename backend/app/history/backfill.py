@@ -1,8 +1,9 @@
 """Backfill historical bars from the broker into the local database.
 
-Only fetches what is missing. If bars are already stored, it resumes from the
-newest one and fetches that bar again, because it may have been incomplete
-when it was saved. The upsert in BarStore replaces it.
+Each run looks at the whole lookback window and saves the bars that are missing in it,
+including holes in the middle (days the app didn't backfill but stored newer bars). The
+newest stored bar is saved again, because it may have been incomplete when it was saved;
+the upsert in BarStore replaces it. Other stored bars are left as they are.
 """
 
 import asyncio
@@ -50,18 +51,23 @@ async def backfill_symbol(
 ) -> int:
     """Fetch and save the missing bars for one symbol and timeframe. Returns bars saved."""
     symbol = symbol.strip().upper()
-    latest = store.latest_start(symbol, timeframe)
-    start = latest if latest is not None else now - LOOKBACK[timeframe]
-    if start >= now:
-        return 0
+    start = now - LOOKBACK[timeframe]
+    stored = store.starts(symbol, timeframe, start, now)
+    newest = max(stored) if stored else None
 
     bars = await broker.get_history(symbol, timeframe, start, now)
-    # Some brokers return more than asked (Schwab sends at least a day of minute bars).
-    # Keep only the requested range, so the count is honest and only the last bar is rewritten.
-    bars = [bar for bar in bars if start <= bar.start < now]
-    if not bars:
+    # Some brokers return more than asked (Schwab sends at least a day of minute bars):
+    # keep the window. Then save the bars missing anywhere in it (holes in the middle too),
+    # plus the newest stored one again, which may have been saved before it was complete.
+    wanted = [
+        bar
+        for bar in bars
+        if start <= bar.start < now
+        and (bar.start not in stored or (newest is not None and bar.start >= newest))
+    ]
+    if not wanted:
         return 0
-    return store.save(bars)
+    return store.save(wanted)
 
 
 async def backfill(
