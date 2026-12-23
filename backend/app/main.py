@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.alerts import router as alerts_router
@@ -92,6 +93,15 @@ def create_app(
         description="Local API for the Day Trading Dashboard.",
         lifespan=lifespan,
     )
+
+    # The desktop window (tauri://localhost) and the dev server call the API from other origins
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_settings().allowed_origin_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    
     app.state.live = service
     app.state.scanner = scanner_service
     app.state.news = news_service
