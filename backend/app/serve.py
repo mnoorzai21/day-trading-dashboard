@@ -85,6 +85,8 @@ def main() -> None:
         # always the copy packed inside this program
         os.environ["FRONTEND_DIST"] = str(dist)
         os.environ.setdefault("DASHBOARD_HOME", str(app_data_dir()))
+        # keys from the Credential Manager / Keychain
+        os.environ["DASHBOARD_USE_KEYRING"] = "1"
 
     # Imported only now: the settings read the environment set above
     import uvicorn

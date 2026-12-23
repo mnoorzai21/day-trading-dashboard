@@ -21,6 +21,7 @@ from app.api.news import router as news_router
 from app.api.routes import router
 from app.api.scanner import router as scanner_router
 from app.api.schwab import router as schwab_router
+from app.api.settings import router as settings_router
 from app.api.watchlist import router as watchlist_router
 from app.brokers.schwab.broker import SchwabBroker
 from app.brokers.schwab.login_runner import LoginRunner
@@ -119,6 +120,7 @@ def create_app(
     app.include_router(watchlist_router)
     app.include_router(market_router)
     app.include_router(schwab_router)
+    app.include_router(settings_router)
 
     # The desktop app opens the built frontend from here, on the same address as the API, so
     # its relative /api and /ws URLs just work. Mounted last: the API's routes come first.
