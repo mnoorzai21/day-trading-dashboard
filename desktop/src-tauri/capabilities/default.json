@@ -2,9 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "The dashboard window, including the dashboard page the local backend serves: core features and Windows notifications",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "remote": {
-    "urls": ["http://127.0.0.1:8000/*", "http://localhost:8000/*"]
+    "urls": [
+      "http://127.0.0.1:8000/*",
+      "http://localhost:8000/*"
+    ]
   },
-  "permissions": ["core:default", "notification:default"]
+  "permissions": [
+    "core:default", 
+    "notification:default"
+  ]
 }
