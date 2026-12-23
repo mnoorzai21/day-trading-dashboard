@@ -4,11 +4,13 @@ Run (from the backend folder):
     uvicorn app.main:app --reload
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.alerts import router as alerts_router
@@ -40,6 +42,7 @@ def create_app(
     news: NewsService | None = None,
     watchlist_store: WatchlistStore | None = None,
     schwab_login: LoginRunner | None = None,
+    frontend_dist: Path | None = None,
 ) -> FastAPI:
     """Build the FastAPI app. Tests pass their own services with stub brokers."""
     service = live_service or LiveService(broker_factory=SchwabBroker)
@@ -66,7 +69,7 @@ def create_app(
     login_runner = schwab_login or LoginRunner(on_success=restart_live_feed)
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         settings = get_settings()
         if run_migrations:
             migrate()
@@ -116,6 +119,13 @@ def create_app(
     app.include_router(watchlist_router)
     app.include_router(market_router)
     app.include_router(schwab_router)
+
+    # The desktop app opens the built frontend from here, on the same address as the API, so
+    # its relative /api and /ws URLs just work. Mounted last: the API's routes come first.
+    dist = frontend_dist or get_settings().frontend_dist_dir
+    if dist is not None and (dist / "index.html").exists():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+
     return app
 
 

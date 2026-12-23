@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Where relative paths (database, Schwab token) live. Empty = the repo root (development);
     # the desktop app sets it to the user's app-data folder.
     dashboard_home: Path | None = None
+    # The built frontend (frontend/dist) to serve at "/". Empty = don't serve it (development
+    # uses Vite). The desktop app sets it; relative paths resolve from the repo root.
+    frontend_dist: Path | None = None
 
     # Risk defaults
     risk_per_trade_pct: float = Field(default=0.5, gt=0, le=5)
@@ -53,7 +56,10 @@ class Settings(BaseSettings):
     market_context: str = "SPY,QQQ,IWM,$VIX"
     live_feed_enabled: bool = True
     allowed_origins: str = (
-        "http://localhost:5173,http://127.0.0.1:5173,tauri://localhost,http://tauri.localhost"
+        "http://localhost:5173,http://127.0.0.1:5173,"  # Vite in development
+        # the backend serving the built app
+        "http://localhost:8000,http://127.0.0.1:8000,"
+        "tauri://localhost,http://tauri.localhost"  # the desktop window
     )
 
     # SEC EDGAR
@@ -75,6 +81,14 @@ class Settings(BaseSettings):
         """Absolute path to the Schwab token file. Relative paths resolve from `home`."""
         path = self.schwab_token_path
         return path if path.is_absolute() else self.home / path
+
+    @property
+    def frontend_dist_dir(self) -> Path | None:
+        """Absolute path to the built frontend, or None when it isn't served."""
+        path = self.frontend_dist
+        if path is None:
+            return None
+        return path if path.is_absolute() else ROOT_DIR / path
 
     @property
     def watchlist_symbols(self) -> list[str]:
