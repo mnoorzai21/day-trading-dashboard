@@ -4,6 +4,7 @@
   "description": "Tauri desktop app with Windows and macOS installers. Added in Phase 8.",
   "main": "index.js",
   "scripts": {
+    "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build"
   },
