@@ -1,0 +1,75 @@
+name: Release
+
+# Push a version tag (e.g. v0.1.0) to build the desktop installers for Windows and macOS and
+# attach them to a draft GitHub Release. No keys are needed: the app asks for them in Settings.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the release and upload the installers
+
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-latest # Apple Silicon
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Build the dashboard
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package the backend with the dashboard
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[desktop]"
+          python build_desktop.py
+
+      - name: Install the desktop tools
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build the installer and attach it to the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: Day Trading Dashboard ${{ github.ref_name }}
+          releaseBody: |
+            Windows: download the `-setup.exe`; if Windows warns, click More info → Run anyway.
+            Mac (Apple Silicon): download the `.dmg`, drag the app to Applications, then
+            System Settings → Privacy & Security → Open Anyway on first launch.
+            Then open ⚙ Settings to enter your API keys, and click Renew to sign in to Schwab.
+          releaseDraft: true
+          args: --bundles ${{ matrix.bundles }}
