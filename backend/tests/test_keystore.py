@@ -39,6 +39,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[MemoryKeyring]:
     memory = MemoryKeyring()
     keyring.set_keyring(memory)
     monkeypatch.setenv(keystore.ENABLE_ENV, "1")
+    monkeypatch.setattr(keystore, "_cache", None)
     get_settings.cache_clear()
     yield memory
     keyring.set_keyring(previous)
@@ -95,3 +96,21 @@ def test_development_saves_nothing(
 
     assert response.status_code == 409
     assert store.store == {}
+
+
+def test_a_store_that_never_answers_does_not_hang_the_app(
+    store: MemoryKeyring, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    blocked = threading.Event()
+
+    def wait_forever(service: str, username: str) -> str | None:
+        blocked.wait(5)  # like an unanswered Keychain prompt
+        return None
+
+    monkeypatch.setattr(store, "get_password", wait_forever)
+    monkeypatch.setattr(keystore, "READ_TIMEOUT_SECONDS", 0.1)
+
+    assert keystore.read_all() == {}
+    blocked.set()

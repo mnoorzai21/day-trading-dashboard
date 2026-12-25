@@ -12,10 +12,16 @@ from pathlib import Path
 
 from schwab import auth as schwab_auth
 
+from app import keystore
 from app.config import Settings, get_settings
 
 REFRESH_TOKEN_LIFETIME = timedelta(days=7)
 LOGIN_COMMAND = "python -m app.brokers.schwab.login"
+
+
+def _login_hint() -> str:
+    """How to log in: the app's Renew button, or the command in development."""
+    return "click Renew at the top of the app" if keystore.enabled() else f"run: {LOGIN_COMMAND}"
 
 
 class SchwabAuthError(Exception):
@@ -69,6 +75,9 @@ def _credentials(settings: Settings) -> tuple[str, str]:
     key = settings.schwab_app_key.get_secret_value()
     secret = settings.schwab_app_secret.get_secret_value()
     if not key or not secret:
+        if keystore.enabled():
+            raise SchwabAuthError(
+                "Enter your Schwab app key and secret in ⚙ Settings.")
         raise SchwabAuthError(
             "Set SCHWAB_APP_KEY and SCHWAB_APP_SECRET in your .env file.")
     return key, secret
@@ -95,10 +104,9 @@ def load_client(settings: Settings | None = None):
     key, secret = _credentials(settings)
     status = read_token_status(settings.schwab_token_file)
     if status is None:
-        raise SchwabAuthError(f"No Schwab login found. Run: {LOGIN_COMMAND}")
+        raise SchwabAuthError(f"No Schwab login found: {_login_hint()}")
     if status.is_expired:
-        raise SchwabAuthError(
-            f"Your Schwab login has expired. Run: {LOGIN_COMMAND}")
+        raise SchwabAuthError(f"Your Schwab login has expired: {_login_hint()}")
     return schwab_auth.client_from_token_file(
         str(settings.schwab_token_file), key, secret, asyncio=True
     )
