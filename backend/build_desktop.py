@@ -49,6 +49,8 @@ def main() -> None:
             "--collect-submodules", "uvicorn",
             "--collect-submodules", "websockets",
             "--collect-data", "tzdata",  # time zones (New York) on Windows
+            # trusted certificates for secure connections (macOS)
+            "--collect-data", "certifi",
             "--collect-submodules", "keyring",
             "--copy-metadata", "keyring",  # how keyring finds the Windows / macOS backends
             *(["--collect-submodules", "win32ctypes"]

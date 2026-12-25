@@ -70,6 +70,17 @@ def stop_with(pid: int) -> None:
                      name="desktop-app-watch", daemon=True).start()
 
 
+def use_bundled_certificates() -> None:
+    """Point Python's secure connections at certifi's trusted certificates.
+
+    On macOS, the python.org Python inside the packaged app doesn't read the system's
+    certificates, so Schwab's stream and Alpaca news failed with CERTIFICATE_VERIFY_FAILED.
+    """
+    import certifi
+
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+
 def main() -> None:
     # The Schwab login runs a helper process; in the packaged program, without this, that
     # process would start a second copy of the server instead.
@@ -82,6 +93,8 @@ def main() -> None:
 
     dist = bundled_frontend()
     if dist is not None:  # packaged: serve the dashboard, keep data in the user's folder
+        # trusted certificates for Schwab's stream and Alpaca news (needed on macOS)
+        use_bundled_certificates()
         # always the copy packed inside this program
         os.environ["FRONTEND_DIST"] = str(dist)
         os.environ.setdefault("DASHBOARD_HOME", str(app_data_dir()))
