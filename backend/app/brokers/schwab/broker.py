@@ -344,7 +344,9 @@ class SchwabBroker(BrokerAdapter):
                     "Schwab stream disconnected (%s); reconnecting in %ss", exc, delay)
                 await self._sleep(delay)
             finally:
-                with suppress(*_CONNECTION_ERRORS):
+                    # ValueError: schwab-py's "Socket not open" when the connection never opened
+                    # (e.g. it failed before login); there's nothing to log out of then
+                with suppress(*_CONNECTION_ERRORS, ValueError):
                     await stream.logout()
 
     @staticmethod

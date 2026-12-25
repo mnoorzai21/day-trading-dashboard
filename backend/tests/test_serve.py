@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import threading
@@ -6,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app import config
-from app.serve import app_data_dir, bundled_frontend, wait_for_exit
+from app.serve import app_data_dir, bundled_frontend, use_bundled_certificates, wait_for_exit
 
 
 def test_nothing_is_bundled_when_running_from_source() -> None:
@@ -36,3 +37,14 @@ def test_waiting_for_an_ended_process_returns() -> None:
     waiter.join(timeout=5)
 
     assert not waiter.is_alive()
+
+
+def test_the_packaged_app_trusts_certifis_certificates(monkeypatch: pytest.MonkeyPatch) -> None:
+    import certifi
+
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+
+    use_bundled_certificates()
+
+    assert Path(certifi.where()).exists()
+    assert os.environ["SSL_CERT_FILE"] == certifi.where()
