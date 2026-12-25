@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Day Trading Dashboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.mnoorzai21.daytradingdashboard",
   "mainBinaryName": "day-trading-dashboard",
   "build": {
@@ -29,7 +29,8 @@
     "category": "Finance",
     "shortDescription": "Live day-trading dashboard on the Schwab API",
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "hardenedRuntime": false
     },
     "icon": [
       "icons/32x32.png",

@@ -50,25 +50,34 @@
       <h1>Day Trading Dashboard</h1>
       <p id="status">Starting…</p>
     </div>
-    <script>
+        <script>
       // The backend serves the dashboard and its API on one address. Wait for it, then open it.
       const APP = 'http://127.0.0.1:8000'
       const status = document.getElementById('status')
-      let tries = 0
+      const started = Date.now()
 
       async function check() {
-        tries += 1
         try {
           // "no-cors": we can't read the reply from this page's address, and don't need to.
-          // Any reply means the backend is up; nothing listening makes the fetch fail.
-          await fetch(`${APP}/health`, { cache: 'no-store', mode: 'no-cors' })
+          // Any reply means the backend is up. A stuck server never replies, so give up after 3 s.
+          await fetch(`${APP}/health`, {
+            cache: 'no-store',
+            mode: 'no-cors',
+            signal: AbortSignal.timeout(3000),
+          })
           window.location.replace(`${APP}/`)
           return
         } catch {
-          // not up yet
+          // not up yet, or not answering
         }
-        if (tries === 20) {
-          status.textContent = 'Still waiting for the backend on port 8000. Is it running?'
+        const waited = (Date.now() - started) / 1000
+        if (waited > 30) {
+          status.textContent =
+            'The backend isn’t answering. On a Mac, check for a Keychain window asking to allow ' +
+            'access (click Always Allow). Otherwise quit the app and open it again; if that ' +
+            'doesn’t help, restart the computer (an old copy may still be running).'
+        } else if (waited > 10) {
+          status.textContent = 'Still starting… (the first start can take a little longer)'
         }
         setTimeout(check, 500)
       }
