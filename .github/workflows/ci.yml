@@ -16,15 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
+    backend:
     name: Backend (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    # A missing macOS runner shouldn't fail the whole run; its own result still shows on the job
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # macOS runners are scarce (jobs can wait 15+ minutes and fail without running), so macOS
+        # runs only on the weekly schedule and manual runs; pull requests and pushes test Linux and Windows.
+        os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
         python-version: ["3.11", "3.12"]
-        # macOS runners are scarce, so macOS tests one Python version (Linux and Windows test both).
+        # macOS tests one Python version (Linux and Windows test both)
         exclude:
           - os: macos-latest
             python-version: "3.11"
