@@ -48,3 +48,19 @@ def test_the_packaged_app_trusts_certifis_certificates(monkeypatch: pytest.Monke
 
     assert Path(certifi.where()).exists()
     assert os.environ["SSL_CERT_FILE"] == certifi.where()
+
+
+def test_the_packaged_app_can_print_any_character(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from app.serve import use_utf8_output
+
+    raw = io.BytesIO()
+    monkeypatch.setattr(
+        sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+
+    use_utf8_output()
+    print("━━━ Schwab login ━━━")
+    sys.stdout.flush()
+
+    assert "━━━ Schwab login".encode() in raw.getvalue()

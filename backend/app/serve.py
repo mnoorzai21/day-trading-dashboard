@@ -81,6 +81,18 @@ def use_bundled_certificates() -> None:
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 
 
+def use_utf8_output() -> None:
+    """Write output as UTF-8, whatever the console or pipe would use.
+
+    In the packaged app on Windows, output goes to a pipe in the old cp1252 encoding, and the
+    Schwab login's messages (box-drawing characters) failed with "'charmap' codec can't encode".
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main() -> None:
     # The Schwab login runs a helper process; in the packaged program, without this, that
     # process would start a second copy of the server instead.
@@ -93,6 +105,7 @@ def main() -> None:
 
     dist = bundled_frontend()
     if dist is not None:  # packaged: serve the dashboard, keep data in the user's folder
+        use_utf8_output()
         # trusted certificates for Schwab's stream and Alpaca news (needed on macOS)
         use_bundled_certificates()
         # always the copy packed inside this program
